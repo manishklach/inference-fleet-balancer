@@ -546,3 +546,52 @@ The opt-in margin requires 25% more calibrated requests/s before selecting the c
 | Fresh 201–236 | 21/36, 58.3% [42.2%, 72.9%] | 36/36, 100% [90.4%, 100%] | +41.7 [27.8, 58.3] | $97.86 / $130.83 | $32.97 [$32.65, $33.29] |
 
 Each pass is based on the unrounded p95 for spike arrivals across four paired windows. Each bill covers all four full two-hour windows. The pass rates use Wilson intervals; the paired pass-rate and cost differences use 10,000 bootstrap resamples of whole seeds. The 25% margin raised the measured bill by about one-third; 36/36 is an observed result on synthetic traces. To enable it for catalog recommendations or the one-window demo, pass `--capacity-margin 0.25` with latency allocation. The default remains zero.
+
+## Validation-selected capacity margin for 45-minute, 2.06× spikes
+
+Run `python tune_margin.py` to reproduce the search and paired confirmation. The five simulated accelerators, latency/load curves, forecast weights, 1.5× / 1.9× / 4 triggers, startup times, reserve and router match the 25% experiment. Only the capacity margin varies.
+
+**Selection rule.** Test every whole percentage from 0% through 25% on 16 separate validation seeds (301–316). Each seed has four two-hour windows with spike starts at minutes 15, 30, 45 and 60. A candidate must attain unrounded spike-arrival p95 ≤ 2 seconds on **every validation seed**. Minimize the mean full four-window bill among qualifying settings, breaking exact cost ties by smaller margin. Integer fleet choices can change abruptly, so every grid point is scored. The selected margin is frozen before comparing it with 25% on 36 new paired seeds (401–436). This estimates the cheapest qualifying setting on the tested grid for this stress scenario.
+
+<details>
+<summary>All validation candidates</summary>
+
+| Capacity margin | Passing seeds | Worst seed p95 (s) | Mean bill |
+| ---: | ---: | ---: | ---: |
+| 0% | 14/16 | 2.0640 | $97.57 |
+| 1% | 16/16 | 1.6759 | $110.38 |
+| 2% | 16/16 | 1.6794 | $111.33 |
+| 3% | 16/16 | 1.6615 | $112.50 |
+| 4% | 16/16 | 1.6722 | $112.87 |
+| 5% | 16/16 | 1.6419 | $113.33 |
+| 6% | 16/16 | 1.5596 | $113.42 |
+| 7% | 16/16 | 1.5565 | $114.33 |
+| 8% | 16/16 | 1.4318 | $115.41 |
+| 9% | 16/16 | 1.9856 | $118.19 |
+| 10% | 16/16 | 1.9104 | $118.74 |
+| 11% | 16/16 | 1.3701 | $120.83 |
+| 12% | 16/16 | 1.3728 | $121.52 |
+| 13% | 16/16 | 1.3914 | $122.01 |
+| 14% | 16/16 | 1.3763 | $122.96 |
+| 15% | 16/16 | 1.3766 | $123.60 |
+| 16% | 16/16 | 1.2634 | $120.72 |
+| 17% | 16/16 | 1.2640 | $121.42 |
+| 18% | 16/16 | 1.1744 | $122.09 |
+| 19% | 16/16 | 1.1746 | $123.58 |
+| 20% | 16/16 | 1.1711 | $123.61 |
+| 21% | 16/16 | 1.2872 | $127.25 |
+| 22% | 16/16 | 1.3111 | $131.75 |
+| 23% | 16/16 | 1.1588 | $129.84 |
+| 24% | 16/16 | 1.1554 | $130.29 |
+| 25% | 16/16 | 1.1554 | $130.84 |
+
+</details>
+
+**Validation picked 1%.** It passed 16/16 with worst p95 1.6759 s at $110.38 mean cost. Zero margin cost $97.57 but passed 14/16. The 25% comparator passed 16/16 at $130.84. A 1% capacity increment can change the integer mix materially: the initial target moves from two Nvidia workers at 0% to one Trainium plus two TPU workers at 1%.
+
+| Margin | Fresh seeds passing [95% CI] | Worst seed p95 | Mean four-window bill [95% CI] |
+| ---: | ---: | ---: | ---: |
+| Validation-selected 1% | 35/36 · 97.2% [85.8%, 99.5%] | 2.2190 s | $110.11 [$109.72, $110.49] |
+| Reference 25% | 36/36 · 100% [90.4%, 100%] | 1.1659 s | $130.44 [$130.12, $130.79] |
+
+The 1% margin saved **$20.34 per four-window comparison** (15.6%; paired 95% CI for dollar savings $19.94–$20.74) and lost one pass. Its paired pass-rate change was −2.8 percentage points (95% CI −8.3 to 0.0). Passing validation did not guarantee a pass on every fresh seed. Pass-rate intervals use Wilson scores; mean bills and paired differences use 10,000 whole-seed percentile bootstrap draws. Differences use unrounded paired values. To try the selected setting, use `--capacity-margin 0.01` with the latency allocator. The default margin remains zero.
