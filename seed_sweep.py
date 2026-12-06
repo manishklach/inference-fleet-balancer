@@ -2,6 +2,7 @@
 import argparse
 from functools import partial
 from concurrent.futures import ProcessPoolExecutor
+from math import sqrt
 from random import Random
 from statistics import mean
 
@@ -37,13 +38,63 @@ def summarize(label, rows, strong):
           f"${mean(r[4] for r in rows):.2f} | {win_cost} |")
 
 
+def conditional_interval(batches, pooled):
+    # Each batch is one independent seed. Scenarios within a seed are paired.
+    counts = [(sum(r[2] and r[3] for r in batch), sum(r[2] for r in batch))
+              for batch in batches]
+    wins, misses = map(sum, zip(*counts))
+    if not misses:
+        return "undefined"
+    if not pooled:
+        z = 1.959963984540054
+        p = wins / misses
+        denom = 1 + z*z / misses
+        center = (p + z*z / (2*misses)) / denom
+        radius = z * sqrt(p*(1-p)/misses + z*z/(4*misses**2)) / denom
+        low, high = max(0, center-radius), min(1, center+radius)
+    else:
+        rng = Random(819)
+        ratios = []
+        for _ in range(10000):
+            w, m = map(sum, zip(*rng.choices(counts, k=len(counts))))
+            if m:
+                ratios.append(w/m)
+        ratios.sort()
+        low, high = ratios[int(.025*len(ratios))], ratios[int(.975*len(ratios))]
+    return f"{wins}/{misses} ({wins/misses:.1%}; {low:.1%}–{high:.1%})"
+
+
+def report_intervals(batches, factors):
+    for duration in (45, 60):
+        for factor in [f / 100 for f in factors] + [None]:
+            selected = [[r for r in batch if r[0] == duration and (factor is None or r[1] == factor)]
+                        for batch in batches]
+            rows = [r for batch in selected for r in batch]
+            wins = [r for r in rows if r[2] and r[3]]
+            premium = f"${mean(r[4] for r in wins):.2f}" if wins else "—"
+            label = "all strengths" if factor is None else f"{factor:.2f}×"
+            print(f"| {duration} min, {label} | {len(rows)} | {conditional_interval(selected, factor is None)} | "
+                  f"${mean(r[4] for r in rows):.2f} | {premium} |")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--strong", action="store_true", help="Sweep stronger output spikes")
-    strong = parser.parse_args().strong
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--confidence", action="store_true", help="36 seeds, five crossover strengths and 95% intervals")
+    modes.add_argument("--strong", action="store_true", help="Sweep stronger output spikes")
+    args = parser.parse_args()
+    strong = args.strong
     factors = (196, 198, 200, 202, 204, 206, 208, 210, 215, 220, 230, 250, 300) if strong else range(190, 196)
+    seeds = range(101, 113)
+    if args.confidence:
+        seeds = range(101, 137)
+        factors = range(198, 207, 2)
     with ProcessPoolExecutor(max_workers=4) as pool:
-        results = [row for batch in pool.map(partial(run_seed, factors=factors), range(101, 113)) for row in batch]
+        batches = list(pool.map(partial(run_seed, factors=factors), seeds))
+    if args.confidence:
+        report_intervals(batches, factors)
+        raise SystemExit(0)
+    results = [row for batch in batches for row in batch]
     for duration in (45, 60):
         group = [r for r in results if r[0] == duration]
         for factor in sorted({r[1] for r in group}):

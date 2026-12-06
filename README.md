@@ -359,3 +359,39 @@ Run `python seed_sweep.py --strong`. This extends the previous grid to 13 multip
 **Where the target first breaks.** At 45 minutes, input-only first missed at 1.96× (2 of 12 seeds); tuned first bought extra passes at 1.98× (2 of 4 misses). At 60 minutes, input-only first missed at 1.98× (2 of 12); tuned first bought extra passes at 2.00× (3 of 5 misses). At 2.06× both durations saw input-only miss all 12 seeds and tuned pass two. Neither policy passed on any seed at the sampled strengths from 2.08× through 3.00×.
 
 Across this grid tuned met the deadline on 24 of 255 input-only misses (9.4%). The average extra bill was $3.56 on those 24 comparisons and $7.01 across all 312 comparisons. Those averages depend on how often each severity appears; this grid deliberately includes severe overloads.
+
+## Forecasting next-slot demand from recent traffic
+
+Run `python demand_forecast.py` to estimate next-slot input and output tokens/s. The optional forecaster has three persistence weights: recent arrivals/s, mean input tokens per arrival, and mean output tokens per completed response. It measures each feature over the last five minutes and divides by the preceding slot's historical norm. Each ratio is shrunk toward one according to its weight. The upcoming slot's seasonal input rate is multiplied by the adjusted arrival and prompt-size ratios; its output rate uses the adjusted arrival and response-size ratios. Missing length samples use a neutral ratio. Output length becomes visible at simulated completion under the input-only serving policy.
+
+The forecast uses seven training windows for seasonal norms, two validation windows to select the weights from 27 combinations of 0, 0.5 and 1, and two held-out windows for scoring. Each validation and held-out window is evaluated in ordinary, 2× response-length and 1.5× arrival-volume forms. Validation minimizes the sum of the two mean absolute errors normalized by training rates. Held-out errors in tokens/s across 42 next-slot predictions were:
+
+| Forecast | Input MAE | Output MAE |
+| --- | ---: | ---: |
+| Time-slot means | 472.13 | 202.64 |
+| Recent traffic with fitted weights | 357.77 | 134.51 |
+
+Validation selected weights of **1 for arrival rate, 0 for mean prompt length and 1 for mean completed response length**. To try another persistence assumption, run `python demand_forecast.py --weights 0.5 0.5 1`. This opt-in forecast estimates offered demand; measuring its effect on fleet cost and p95 would require a separate policy backtest. The policy confidence intervals below use the original frozen forecast.
+
+## Conditional pass rates across 36 test seeds
+
+Run `python seed_sweep.py --confidence`. The comparison keeps the seed-7 training forecast and both policies fixed, expanding the earlier 12 test seeds to 36 (101–136). The five strengths are spaced by 0.02×, matching the earlier strong-spike grid. Each paired test scores spike-arrival p95 over four full replay windows and uses the same 2-second deadline. Premiums are additional simulated dollars across all four windows.
+
+Each numerator counts seeds where tuned passes and input-only misses. Each denominator counts input-only misses. At an individual strength the 95% interval is a two-sided Wilson score interval over those misses. For a duration subtotal, the estimate is the ratio of summed counts across the five strengths; the percentile interval uses 10,000 bootstrap resamples of whole seeds, retaining all five paired outcomes together (bootstrap seed 819). Intervals are pointwise, conditional on this generator and these fixed policies. The subtotal weights the five tested strengths equally.
+
+| Spike | Seed/scenario pairs | Tuned passes among input-only misses (rate; 95% CI) | Mean premium, all pairs | Mean premium, tuned-only passes |
+| --- | ---: | --- | ---: | ---: |
+| 45 min, 1.98× | 36 | 2/9 (22.2%; 6.3%–54.7%) | $2.94 | $1.50 |
+| 45 min, 2.00× | 36 | 9/19 (47.4%; 27.3%–68.3%) | $3.15 | $4.33 |
+| 45 min, 2.02× | 36 | 13/31 (41.9%; 26.4%–59.2%) | $3.29 | $3.87 |
+| 45 min, 2.04× | 36 | 4/35 (11.4%; 4.5%–26.0%) | $3.50 | $2.62 |
+| 45 min, 2.06× | 36 | 4/36 (11.1%; 4.4%–25.3%) | $3.67 | $2.44 |
+| 45 min, all strengths | 180 | 32/130 (24.6%; 17.2%–33.1%) | $3.31 | $3.52 |
+| 60 min, 1.98× | 36 | 1/5 (20.0%; 3.6%–62.4%) | $3.62 | $3.75 |
+| 60 min, 2.00× | 36 | 7/12 (58.3%; 32.0%–80.7%) | $3.85 | $3.96 |
+| 60 min, 2.02× | 36 | 12/24 (50.0%; 31.4%–68.6%) | $3.98 | $4.87 |
+| 60 min, 2.04× | 36 | 13/34 (38.2%; 23.9%–55.0%) | $4.19 | $4.44 |
+| 60 min, 2.06× | 36 | 7/36 (19.4%; 9.8%–35.0%) | $4.33 | $5.04 |
+| 60 min, all strengths | 180 | 40/111 (36.0%; 26.6%–47.1%) | $4.00 | $4.57 |
+
+At 2.00× the observed conditional pass rates were 9/19 for 45 minutes and 7/12 for 60 minutes. By 2.06× input-only missed all 36 seeds for each duration, and tuned passed on four and seven respectively. At 1.98× the conditional denominators were only nine and five seeds, which explains the wide intervals.
