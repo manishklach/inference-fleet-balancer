@@ -7,7 +7,7 @@ from pathlib import Path
 from random import Random
 from statistics import mean
 
-from demand_forecast import ForecastController
+from demand_forecast import ForecastController, target_for_rates, uncached_share
 from pressure_policy import Controller, fit_forecast, longer
 from queue_replay_example import CHIPS, SLOT, make_day, replay
 from reactive_balancer import BASE
@@ -76,6 +76,20 @@ class PoolController(ForecastController):
         reference, predicted = self.decision(slot, ingress, output, waiting, arrivals, completions)
         mix = predicted if any(predicted) else self.forecast[slot][:2]
         return self.pool.allocate(reference, mix, self.current)
+
+
+class CacheForecastController(PoolController):
+    def observe_prefill(self, raw_rate, uncached_rate):
+        self.uncached_fraction = uncached_share(raw_rate, uncached_rate)
+
+    def target_from_counts(self, slot, ingress, output, waiting, *, arrivals, completions):
+        _, predicted = self.decision(slot, ingress, output, waiting, arrivals, completions)
+        seasonal = self.forecast[slot]
+        fraction = self.uncached_fraction
+        work = predicted[0] * fraction, predicted[1]
+        reference = target_for_rates(BASE[slot], seasonal, work, waiting, self.thresholds)
+        return self.pool.allocate(reference, predicted if any(predicted) else seasonal[:2],
+                                  self.current, uncached_fraction=fraction)
 
 
 class TunedPoolController(Controller):

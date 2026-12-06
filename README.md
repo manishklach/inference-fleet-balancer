@@ -4,6 +4,8 @@ Choose accelerator counts for each 15-minute slot and measure them against a 2-s
 
 [Read the illustrated guide](docs/balancer-guide.md) for the selection diagram, a worked routing example, a startup timeline, and a breakdown of the advantages and disadvantages.
 
+[Multi-turn cache experiment](#multi-turn-prefix-caching-forecast-and-routing-ablation): compare baseline, cache-aware forecasting, cache-aware routing, and both on the same conversation traces.
+
 ## Run the example
 
 For the traffic-responsive controller, see [how to run and deploy it](docs/how-to.md) and the [spike backtest](#reacting-to-unexpected-traffic).
@@ -595,3 +597,24 @@ Run `python tune_margin.py` to reproduce the search and paired confirmation. The
 | Reference 25% | 36/36 · 100% [90.4%, 100%] | 1.1659 s | $130.44 [$130.12, $130.79] |
 
 The 1% margin saved **$20.34 per four-window comparison** (15.6%; paired 95% CI for dollar savings $19.94–$20.74) and lost one pass. Its paired pass-rate change was −2.8 percentage points (95% CI −8.3 to 0.0). Passing validation did not guarantee a pass on every fresh seed. Pass-rate intervals use Wilson scores; mean bills and paired differences use 10,000 whole-seed percentile bootstrap draws. Differences use unrounded paired values. To try the selected setting, use `--capacity-margin 0.01` with the latency allocator. The default margin remains zero.
+
+## Multi-turn prefix caching: forecast and routing ablation
+
+Run `python multiturn_sweep.py` to reproduce the four paired policies. Every arm has identical physical cache behavior. Baseline ignores cache locality in planning and dispatch, but a follow-up that happens to land on a warm worker still gets the prefill saving. Forecast-only changes the demand estimate and allocation; routing-only changes the estimated finish time for each candidate worker; both enables both changes.
+
+**Forecast.** Measure raw and uncached input tokens/s at dispatch for the same arrivals in the preceding five minutes. Multiply the next slot's raw input forecast by the observed uncached/raw fraction (default 1 for an empty window) to forecast prefill tokens/s. Decode demand and total offered arrivals are preserved. The input trigger uses predicted prefill work. Each chip's calibrated safe rate is adjusted by the ratio of estimated service time for the full prompt to that for the uncached prompt. This is a service-time approximation; replay tests the resulting integer mix and tail latency. Each policy sees only its own cache and completion history.
+
+**Router.** Estimate each worker's finish time from its queue, remaining uncached prefill on that particular worker, and expected decode time. An overloaded warm worker can lose to an idle cold worker. Each worker holds up to 65,536 prefix tokens across sessions with least-recently-used eviction. Completion publishes an append-only session prefix including generated tokens. Candidate lookups do not refresh the cache; the selected worker gets credit for the matching prefix present at dispatch. The simulator treats that match as reusable for the assigned request even if another entry is later evicted. Retired workers lose their cache; new workers start cold. This models session-local reuse without cross-session deduplication, remote KV transfer, or a GPU memory allocator.
+
+**Traces and comparison.** Seven synthetic seed-7 training windows fit seasonal raw input, output and arrival rates and calibrate full-prefill curves. Each of 36 fresh seeds (501–536) generates four two-hour traces. Sessions have 3–5 planned turns, 25–70 seconds apart; turns beyond the window are dropped. Follow-ups include the exact preceding conversation plus new input. Output lengths grow by 2.06× for 45 minutes, starting at minutes 15, 30, 45 and 60 in the four windows. Arrivals are fixed externally so all policies receive the same timestamps and requests; the simulator does not delay a follow-up based on its parent's replayed latency. Every arm uses the five pools, 1% capacity margin, (1.5, 1.9, 4) triggers, the same initial fleet, startup and drain. This workload differs from the independent-request margin experiment.
+
+A seed passes if the nearest-rank end-to-end p95 of arrivals during its four spikes is ≤ 2 s. Bills cover all four full windows. The cached fraction is the mean across seeds of reused input tokens divided by raw input tokens over those windows. Pass-rate intervals are pointwise 95% Wilson intervals. Mean bill and paired differences versus baseline use 10,000 percentile bootstrap draws of entire seeds. Comparisons use unrounded values.
+
+| Policy | Mean four-window bill [95% CI] | Paired bill difference vs baseline [95% CI] | Cached input | Mean seed p95, spike / whole (s) | Spike passes [95% CI] | Whole-window passes [95% CI] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | $133.62 [$133.02, $134.22] | Reference | 3.8% | 2.960 / 1.472 | 0/36 [0%, 9.6%] | 36/36 [90.4%, 100%] |
+| Forecast only | $131.59 [$130.97, $132.18] | −$2.03 [−$2.40, −$1.69] | 3.6% | 3.060 / 1.489 | 0/36 [0%, 9.6%] | 36/36 [90.4%, 100%] |
+| Routing only | $133.64 [$133.03, $134.24] | +$0.01 [−$0.03, +$0.06] | 24.6% | 2.762 / 1.401 | 0/36 [0%, 9.6%] | 36/36 [90.4%, 100%] |
+| Both | $119.00 [$118.47, $119.53] | −$14.63 [−$15.10, −$14.14] | 20.9% | 5.146 / 1.689 | 0/36 [0%, 9.6%] | 34/36 [81.9%, 98.5%] |
+
+Routing alone delivered the highest reuse and lowest mean spike p95, at essentially the baseline bill. Combining the features saved 10.9% versus baseline but increased mean spike p95 by 2.186 s and lost two whole-window passes. These traces support a real cost tradeoff; none of the four configurations demonstrated a two-second spike p95 pass. Differences use unrounded paired bills. The zero observed spike pass rates leave uncertainty about future seeds, as the intervals indicate.

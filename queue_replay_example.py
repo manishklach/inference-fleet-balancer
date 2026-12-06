@@ -51,7 +51,7 @@ class Worker:
         return max(now, ready) + self.predicted_work - min(elapsed, head_duration)
 
 
-def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None):
+def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None, cache=None):
     workers, latency = [], []
     cost = 0
 
@@ -74,8 +74,10 @@ def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None)
                     completed_count += 1
             while starts and starts[0] <= now:
                 heappop(starts)
-            inputs = [inp for offset, inp, _ in day[slot - 1] if offset >= SLOT - window]
+            inputs = [job[1] for job in day[slot - 1] if job[0] >= SLOT - window]
             ingress = sum(inputs)
+            if cache is not None and hasattr(boundary, "observe_prefill"):
+                boundary.observe_prefill(ingress / window, cache.recent_uncached(now, window))
             signals = (slot, ingress / window, completed_tokens / window, len(starts))
             if hasattr(boundary, "observe_ready"):
                 ready = [0] * len(chips)
@@ -100,21 +102,31 @@ def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None)
                 launch = -chips[kind][3] if slot == 0 else now
                 workers.append(Worker(kind, launch, launch + chips[kind][3]))
 
-        for offset, inp, actual_out in requests:
+        if cache is not None:
+            cache.keep_workers(workers)
+        for job in requests:
+            offset, inp, actual_out = job[:3]
             arrival = now + offset
             predicted = [inp / p + expected_output / d for p, d, _, _ in chips]
             for w in workers:
                 w.observe(arrival)
 
+            if cache is not None:
+                cache.advance(arrival)
+
             def finish_score(w):
                 start = w.estimate(arrival, chips)
-                return start + predicted[w.kind]
+                saved = cache.estimate(w, job) / chips[w.kind][0] if cache is not None else 0
+                return start + predicted[w.kind] - saved
 
             w = min(workers, key=finish_score)
             # Only the simulator uses actual output after dispatch.
             start = max(arrival, w.actual_free)
             p, d, _, _ = chips[w.kind]
-            w.actual_free = start + inp / p + actual_out / d
+            uncached = inp if cache is None else cache.dispatch(w, job, arrival)
+            w.actual_free = start + uncached / p + actual_out / d
+            if cache is not None:
+                cache.on_finish(w, job, w.actual_free)
             if boundary is not None:
                 heappush(completions, (w.actual_free, actual_out))
                 if start > arrival:
@@ -122,8 +134,11 @@ def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None)
             if not w.pending:
                 w.head_start = max(arrival, w.launch + chips[w.kind][3])
                 w.predicted_work = 0
-            w.pending.append((w.actual_free, predicted[w.kind]))
-            w.predicted_work += predicted[w.kind]
+            estimate = predicted[w.kind]
+            if cache is not None and cache.aware_routing:
+                estimate -= (inp - uncached) / p
+            w.pending.append((w.actual_free, estimate))
+            w.predicted_work += estimate
             latency.append(w.actual_free - arrival)
             if on_request is not None:
                 on_request(slot, offset, w.kind, start - arrival, w.actual_free - start)

@@ -105,6 +105,8 @@ if __name__ == "__main__":
     forecast_cmd.add_argument("--catalog", help="Allocate named workers from this accelerator JSON catalog")
     forecast_cmd.add_argument("--allocator", choices=("latency", "throughput"), help="Catalog allocation mode (default: latency)")
     forecast_cmd.add_argument("--capacity-margin", type=float, default=0, help="Fractional extra calibrated capacity")
+    forecast_cmd.add_argument("--total-input-rate", type=float, help="Last five minutes of ingress tokens/s")
+    forecast_cmd.add_argument("--uncached-input-rate", type=float, help="Last five minutes of dispatched prefill tokens/s")
     forecast_cmd.add_argument("--current-workers", help="JSON object of ready counts by accelerator name")
     forecast_cmd.add_argument("--input-trigger", type=float, default=1.5)
     forecast_cmd.add_argument("--output-trigger", type=float, default=2.5)
@@ -112,7 +114,7 @@ if __name__ == "__main__":
     forecast_cmd.add_argument("--queue-depth", required=True, type=int)
     args = parser.parse_args()
     if args.command == "forecast-recommend":
-        from demand_forecast import forecast_target, predict_rates
+        from demand_forecast import predict_rates, target_for_rates, uncached_share
         import json
         seasonal = (args.seasonal_input, args.seasonal_output)
         ratios = (args.arrival_ratio, args.prompt_ratio, args.response_ratio)
@@ -123,10 +125,22 @@ if __name__ == "__main__":
         settings = (args.input_trigger, args.output_trigger, args.queue_step)
         if not all(isfinite(x) and x > 1 for x in settings[:2]) or settings[2] < 1:
             parser.error("rate triggers must exceed one and queue step must be positive")
+        fraction = 1
+        observed = (args.total_input_rate, args.uncached_input_rate)
+        if any(v is not None for v in observed):
+            if None in observed or args.allocator == "throughput":
+                parser.error("Supply both cache telemetry rates; catalog operation requires latency allocation")
+            try:
+                fraction = uncached_share(*observed)
+                if args.slot == 0:
+                    fraction = 1
+            except ValueError as exc:
+                parser.error(str(exc))
+        rates = predict_rates(seasonal, *ratios, (1, 0, 1)) if args.slot else seasonal
         if args.slot == 0:
             n, t = BASE[0][0] + 1, BASE[0][1]
         else:
-            n, t = forecast_target(BASE[args.slot], seasonal, *ratios, args.queue_depth, settings)
+            n, t = target_for_rates(BASE[args.slot], seasonal, (rates[0] * fraction, rates[1]), args.queue_depth, settings)
         desired = {"nvidia": n, "trainium": t}
         if (args.allocator or args.capacity_margin) and not args.catalog:
             parser.error("catalog allocation options require --catalog")
@@ -137,14 +151,14 @@ if __name__ == "__main__":
             from pathlib import Path
             try:
                 pool = make_allocator(json.loads(Path(args.catalog).read_text(encoding="utf-8-sig")), args.allocator or "latency", args.capacity_margin)
-                rates = predict_rates(seasonal, *ratios, (1, 0, 1)) if args.slot else seasonal
                 current = None
                 if args.current_workers:
                     state = json.loads(args.current_workers)
                     if not isinstance(state, dict) or set(state) - set(pool.names):
                         raise ValueError("Current workers must be a mapping of catalog names to counts")
                     current = tuple(state.get(name, 0) for name in pool.names)
-                counts = pool.allocate((n, t), rates if any(rates) else seasonal, current)
+                options = {'uncached_fraction': fraction} if fraction < 1 else {}
+                counts = pool.allocate((n, t), rates if any(rates) else seasonal, current, **options)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 parser.error(str(exc))
             desired = dict(zip(pool.names, counts))

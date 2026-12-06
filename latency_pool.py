@@ -35,16 +35,16 @@ def load_curve(samples, chip, output_length, mean_output):
 
 
 class LatencyPool(AcceleratorPool):
-    def __init__(self, catalog, capacity_margin=0):
+    def __init__(self, catalog, capacity_margin=0, training_jobs=None):
         if not isfinite(capacity_margin) or capacity_margin < 0:
             raise ValueError('Capacity margin must be finite and nonnegative')
         self.capacity_margin = capacity_margin
         super().__init__(catalog)
         rng = Random(7)
-        jobs = [job for _ in range(7) for slot in make_day(rng) for job in slot]
+        jobs = training_jobs if training_jobs is not None else [job for _ in range(7) for slot in make_day(rng) for job in slot]
         sample_rng = Random(917)
         samples = [(inp, out, sample_rng.expovariate(1))
-                   for _, inp, out in sample_rng.choices(jobs, k=4608)]
+                   for _, inp, out, *_ in sample_rng.choices(jobs, k=4608)]
         self.mean_input = mean(x[0] for x in samples)
         mean_output = mean(x[1] for x in samples)
         self.lengths = (64, 96, 128, 160, 192, 224, 256, 320, 384, 512)
@@ -56,7 +56,7 @@ class LatencyPool(AcceleratorPool):
             self.safe_rates[chip] = [max((r for r, p95 in c if p95 <= 2), default=0)
                                      for c in curves]
 
-    def allocate(self, reference, predicted, current=None):
+    def allocate(self, reference, predicted, current=None, uncached_fraction=1):
         inp, out = predicted
         if inp <= 0 or out < 0:
             raise ValueError("Latency calibration requires positive input rate and nonnegative output rate")
@@ -67,6 +67,12 @@ class LatencyPool(AcceleratorPool):
         shares = [self.safe_rates[c][bin_index] for c in self.chips]
         required = max(arrival_rate, sum(n * self.safe_rates[c][bin_index]
                                          for n, c in zip(reference, CHIPS)))
+        if not 0 <= uncached_fraction <= 1:
+            raise ValueError("Uncached input fraction must be between zero and one")
+        if uncached_fraction < 1:
+            # Scale each full-prefill safe rate by its modeled service-time reduction.
+            shares = [share * (inp / p + out / d) / max(1e-12, inp * uncached_fraction / p + out / d)
+                      for share, (p, d, _, _) in zip(shares, self.chips)]
         return self.choose_counts(required * (1 + self.capacity_margin), shares, current)
 
 

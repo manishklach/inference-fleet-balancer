@@ -2,6 +2,7 @@
 import argparse
 from bisect import bisect_left
 from itertools import product
+from math import isfinite
 from random import Random
 from statistics import mean
 
@@ -17,6 +18,13 @@ def predict_rates(seasonal, arrival_ratio, prompt_ratio, response_ratio, weights
     prompt = 1 + prompt_weight * (prompt_ratio - 1)
     response = 1 + response_weight * (response_ratio - 1)
     return seasonal[0] * volume * prompt, seasonal[1] * volume * response
+
+
+def uncached_share(total_rate, uncached_rate):
+    """Persistence predictor for the share of next-slot input requiring prefill."""
+    if not all(isfinite(x) for x in (total_rate, uncached_rate)) or not 0 <= uncached_rate <= total_rate:
+        raise ValueError("Require finite input rates with 0 <= uncached <= total")
+    return uncached_rate / total_rate if total_rate else 1
 
 
 def forecast_target(base, seasonal, arrival_ratio, prompt_ratio, response_ratio, waiting,
