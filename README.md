@@ -67,6 +67,29 @@ A seed passes when the nearest-rank p95 of all requests arriving during its four
 
 Intervals are pointwise across 48 seeds per cell. Pass rates use Wilson intervals. Mean bills and paired bill differences use 10,000 whole-seed bootstrap draws. The same seeds span the grid, so the 384 paired records represent 48 independent seeds. Run `python stress_reserve.py --report-only` for the table statistics, paired pass-rate differences and recovered/lost counts, or `python stress_reserve.py` to regenerate the traces. [Per-seed bills and spike p95](docs/reserve-stress.csv)
 
+### Why 17% missed during 45-minute, 2.30× spikes
+
+Replaying the 16 failed seeds reproduced every archived p95 exactly (2.024–3.075s). Each seed requested the entire catalog at four or five boundaries across its four operating windows. A full-catalog request still leaves arriving work exposed while instances start. Of 75,190 late spike requests, 94.3% arrived in the first 30 minutes and 86.5% took at most two seconds in service. Queueing pushed those requests past the deadline.
+
+| Spike arrival phase | Late / arrivals across the 16 misses | Mean wait | Mean service |
+| --- | ---: | ---: | ---: |
+| First 15 minutes | 41,020 / 415,420 | 0.483s | 0.561s |
+| Minutes 15–30 | 29,913 / 433,481 | 0.568s | 0.464s |
+| Minutes 30–45 | 4,257 / 404,738 | 0.072s | 0.457s |
+
+With instant startup, the same 17% policy recovered **15 of the 16** seeds. This counterfactual includes the downstream effects of earlier readiness on routing, queues and later decisions. Seed 1228 improved from 3.075s to 2.247s and still missed. Even with instant startup, 3,914 of its 4,510 late arrivals came in the first 15 minutes, before the controller could act on observations from the spike. That distinguishes the delay in detecting a new load regime from the time needed to boot capacity.
+
+**Validation selected 30% reserve.** On independent seeds 1301–1316, margins of 17%, 20%, 23%, 26% and 30% passed 10, 13, 13, 15 and 16 seeds respectively. The rule maximized passes and broke ties by lowest mean full-trace bill. Only 30% passed all 16 ($163.14 mean bill). This is a fixed reserve throughout the trace, with no advance signal of spike timing. The forecast, cache-aware router, 15-minute cadence, normal startup delays and catalog-maximum fallback remain part of both policies.
+
+| Frozen policy on fresh seeds 1401–1448 | Seeds meeting 2s spike p95 (Wilson 95% CI) | Mean eight-hour bill (95% CI) |
+| --- | ---: | ---: |
+| Current 17% reserve | 30/48 · 62.5% (48.4–74.8%) | $151.65 ($150.80–$152.53) |
+| Selected 30% reserve | 48/48 · 100% (92.6–100%) | $161.31 ($160.34–$162.31) |
+
+On these simulated 2.30× spikes the extra reserve recovered 18 passes and lost zero, a **37.5 percentage-point gain** (95% CI +25.0 to +52.1). The premium averaged **$9.66 per eight-hour trace** (95% CI $9.10–$10.19), or 6.4%. Each seed scores p95 over the pooled spike arrivals in four two-hour windows. The bill includes all four complete windows. Bill intervals and paired differences use 10,000 whole-seed bootstrap draws. The comparison prices the additional headroom for this stress case; performance at lighter loads requires its own comparison.
+
+Run `python tune_spike_reserve.py --strong` to reproduce the diagnosis, validation and frozen comparison. [Per-seed diagnosis and held-out bills and p95](docs/strong-reserve-results.txt)
+
 ### Explore the project
 
 [Read the illustrated guide](docs/balancer-guide.md) for the selection diagram, a worked routing example, a startup timeline, and a breakdown of the advantages and disadvantages.
