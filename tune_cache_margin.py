@@ -9,7 +9,7 @@ from pathlib import Path
 from random import Random
 from statistics import mean
 
-from accelerator_pool import CacheForecastController, PoolController
+from accelerator_pool import CacheForecastController, PoolController, CapacityUnavailable
 from forecast_comparison import summarize_forecast
 from latency_pool import LatencyPool
 from multiturn_sweep import sessions
@@ -28,14 +28,14 @@ class CatalogFallback:
         self.failures = 0
 
     def __getattr__(self, name):
-        return getattr(self.controller, name)
+        if name in ("window", "observe_prefill", "observe_ready"):
+            return getattr(self.controller, name)
+        raise AttributeError(name)
 
     def target_from_counts(self, *args, **kwargs):
         try:
             self.last = self.controller.target_from_counts(*args, **kwargs)
-        except ValueError as error:
-            if str(error) != "Catalog limits cannot cover the requested capacity":
-                raise
+        except CapacityUnavailable:
             self.failures += 1
             if self.fallback_counts is not None:
                 self.last = self.fallback_counts
@@ -43,7 +43,7 @@ class CatalogFallback:
 
 
 def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False, instant_start=False,
-             spike_slots=3, factor=2.06):
+             spike_slots=3, factor=2.06, overdue_reserve=False, score_slots=False):
     rng = Random(seed)
     if spike_slots not in range(1, len(BASE) - 4 + 1):
         raise ValueError('Every spike must fit in all four operating windows')
@@ -52,6 +52,7 @@ def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False,
     chips = [(p, d, price, 0) for p, d, price, _ in pool.chips] if instant_start else pool.chips
     results = {}
     for name, percent in arms:
+        # Calibration tables are read-only during replay. Only per-arm policy state changes.
         arm = copy(pool)
         arm.capacity_margin = percent / 100
         if name == "no-credit":
@@ -62,7 +63,17 @@ def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False,
         controller = PoolController if name == "routing" else CacheForecastController
         counts, times, cost = Counter(), [], 0
         try:
-            initial = [arm.allocate((n+1, t), slot[:2]) for (n, t), slot in zip(BASE, forecast)]
+            # Every later target comes from the boundary controller. Only slot zero
+            # needs a prewarmed target before any observations exist.
+            try:
+                n, t = BASE[0]
+                initial_counts = arm.allocate((n + 1, t), forecast[0][:2])
+            except CapacityUnavailable:
+                if not hold_last or name != "catalog-max":
+                    raise
+                initial_counts = arm.max_counts
+                counts["infeasible"] += len(traces)
+            initial = [initial_counts] * len(BASE)
             for day, start in traces:
                 policy = controller(forecast, rates, (1.5, 1.9, 4), arm)
                 if hold_last:
@@ -78,16 +89,22 @@ def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False,
                             counts[phase, "late"] += 1
                             counts[phase, "queue-dependent"] += service <= 2
                 bill, lags = replay(day, forecast, initial, policy, chips,
-                                    on_request=observe if diagnose else None, cache=PrefixCache(True))
+                                    on_request=observe if diagnose else None, cache=PrefixCache(True),
+                                    overdue_reserve=overdue_reserve)
                 if hold_last:
                     counts["infeasible"] += policy.failures
                 left = sum(map(len, day[:start]))
                 size = sum(map(len, day[start:start+spike_slots]))
                 times.extend(lags[left:left+size])
+                if score_slots:
+                    for jobs in day[start:start+spike_slots]:
+                        segment = sorted(lags[left:left+len(jobs)])
+                        if segment:
+                            p95 = segment[ceil(.95 * len(segment)) - 1]
+                            counts["worst_slot_p95"] = max(counts["worst_slot_p95"], p95)
+                        left += len(jobs)
                 cost += bill
-        except ValueError as error:
-            if str(error) != "Catalog limits cannot cover the requested capacity":
-                raise
+        except CapacityUnavailable:
             results[name, percent] = None
             continue
         times.sort()

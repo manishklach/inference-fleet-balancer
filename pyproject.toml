@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inference-fleet-balancer"
+version = "0.1.0"
+description = "CPU replay and recommendation CLI for heterogeneous inference fleets"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+figures = ["matplotlib>=3.6"]
+
+[project.scripts]
+inference-fleet-balancer = "reactive_balancer:main"
+
+[tool.setuptools]
+py-modules = ["reactive_balancer", "accelerator_pool", "latency_pool", "pressure_policy",
+              "queue_replay_example", "demand_forecast", "forecast_comparison", "seed_sweep"]

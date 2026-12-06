@@ -9,10 +9,11 @@ from statistics import mean
 # Eight 15-minute slots per synthetic operating day.
 SLOT = 900
 CHIPS = [(6000, 1000, 3.0, 120), (9000, 400, 2.0, 240)]  # Nvidia, Trainium
-rng = Random(7)
 
 
-def make_day(rng=rng):
+def make_day(rng=None):
+    if rng is None:
+        rng = Random(7)
     day = []
     for slot in range(8):
         requests = []
@@ -24,6 +25,11 @@ def make_day(rng=rng):
             requests.append((time, inp, out))
         day.append(requests)
     return day
+
+
+def make_days(count, seed=7):
+    rng = Random(seed)
+    return [make_day(rng) for _ in range(count)]
 
 
 @dataclass(eq=False)
@@ -42,16 +48,20 @@ class Worker:
             self.head_start, duration = self.pending.popleft()
             self.predicted_work -= duration
 
-    def estimate(self, now, chips=CHIPS):
+    def estimate(self, now, chips=CHIPS, overdue_reserve=False):
         ready = self.launch + chips[self.kind][3]
         if not self.pending:
             return max(now, ready)
         head_duration = self.pending[0][1]
         elapsed = max(0, now - self.head_start)
-        return max(now, ready) + self.predicted_work - min(elapsed, head_duration)
+        estimate = max(now, ready) + self.predicted_work - min(elapsed, head_duration)
+        if overdue_reserve and elapsed >= head_duration:
+            # An unfinished overdue head gets one predicted service duration.
+            estimate += head_duration
+        return estimate
 
 
-def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None, cache=None):
+def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None, cache=None, overdue_reserve=False):
     workers, latency = [], []
     cost = 0
 
@@ -115,7 +125,7 @@ def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None,
                 cache.advance(arrival)
 
             def finish_score(w):
-                start = w.estimate(arrival, chips)
+                start = w.estimate(arrival, chips, overdue_reserve)
                 saved = cache.estimate(w, job) / chips[w.kind][0] if cache is not None else 0
                 return start + predicted[w.kind] - saved
 
@@ -219,7 +229,7 @@ def rebalance(days, forecast, baseline, mixed, cache):
 
 
 if __name__ == "__main__":
-    days = [make_day() for _ in range(11)]
+    days = make_days(11)
     forecast = []
     for slot in range(8):
         jobs = [job for day in days[:7] for job in day[slot]]

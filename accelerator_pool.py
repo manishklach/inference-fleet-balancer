@@ -13,7 +13,13 @@ from queue_replay_example import CHIPS, SLOT, make_day, replay
 from reactive_balancer import BASE
 
 
+class CapacityUnavailable(ValueError):
+    """The catalog cannot certify the requested safe capacity."""
+
+
 class AcceleratorPool:
+    supports_cache_credit = False
+
     def __init__(self, catalog):
         if not isinstance(catalog, dict) or not catalog:
             raise ValueError("An accelerator catalog needs at least one profile")
@@ -35,7 +41,9 @@ class AcceleratorPool:
         if not self.options:
             raise ValueError("All instance limits are zero")
 
-    def allocate(self, reference, predicted, current=None):
+    def allocate(self, reference, predicted, current=None, uncached_fraction=1):
+        if uncached_fraction != 1:
+            raise ValueError("Cache capacity credit requires latency allocation")
         # For a given token mix, inverse service time is relative throughput.
         # Normalize the mix so an idle interval still retains the base capacity.
         inp, out = predicted
@@ -61,7 +69,7 @@ class AcceleratorPool:
                     continue
             if sum(n * share for n, share in zip(counts, shares)) >= required - 1e-9:
                 return counts
-        raise ValueError("Catalog limits cannot cover the requested capacity")
+        raise CapacityUnavailable("Catalog limits cannot cover the requested capacity")
 
 
 class PoolController(ForecastController):
@@ -80,6 +88,12 @@ class PoolController(ForecastController):
 
 
 class CacheForecastController(PoolController):
+    def __init__(self, forecast, request_rates, thresholds, pool):
+        if not pool.supports_cache_credit:
+            raise ValueError("Cache capacity credit requires latency allocation")
+        super().__init__(forecast, request_rates, thresholds, pool)
+        self.uncached_fraction = 1.0
+
     def observe_prefill(self, raw_rate, uncached_rate):
         self.uncached_fraction = uncached_share(raw_rate, uncached_rate)
 

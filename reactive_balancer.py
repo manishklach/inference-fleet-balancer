@@ -4,7 +4,7 @@ from math import ceil, isfinite
 from random import Random
 from statistics import mean
 
-from queue_replay_example import SLOT, make_day, replay
+from queue_replay_example import SLOT, make_days, replay
 
 BASE = [(1, 0), (2, 0), (2, 1), (2, 1), (2, 1), (2, 0), (2, 0), (2, 0)]
 WINDOW = 300
@@ -56,7 +56,7 @@ def evaluate(days, forecast, threshold=None, reserve=0):
 
 
 def backtest():
-    days = [make_day() for _ in range(11)]
+    days = make_days(11)
     forecast = []
     for slot in range(len(BASE)):
         jobs = [job for day in days[:7] for job in day[slot]]
@@ -84,7 +84,7 @@ def backtest():
 
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
     recommend = commands.add_parser("recommend", help="Emit desired totals for one boundary")
@@ -186,3 +186,7 @@ if __name__ == "__main__":
         print(json.dumps({"nvidia": n, "trainium": t}))
     else:
         backtest()
+
+
+if __name__ == "__main__":
+    main()

@@ -2,11 +2,11 @@
 import argparse
 
 from pressure_policy import Controller, evaluate, fit_forecast, longer
-from queue_replay_example import make_day
+from queue_replay_example import make_days
 
 
 def sweep(spike_only=False, fine_grid=False, crossover=False):
-    days = [make_day() for _ in range(15)]
+    days = make_days(15)
     forecast = fit_forecast(days[:7])
     policies = [Controller(forecast, False), Controller(forecast, True, 2.5, 4)]
     starts = (1, 2, 3, 4)

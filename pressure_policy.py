@@ -3,7 +3,7 @@ from math import ceil, isfinite
 from statistics import mean
 
 from reactive_balancer import BASE, WINDOW, add_burst, choose_target
-from queue_replay_example import SLOT, make_day, replay
+from queue_replay_example import SLOT, make_days, replay
 
 
 def pressure_target(base, ingress, usual_input, output, usual_output, waiting,
@@ -56,7 +56,7 @@ def fit_forecast(training_days):
 
 
 def backtest():
-    days = [make_day() for _ in range(11)]
+    days = make_days(11)
     forecast = fit_forecast(days[:7])
     validation = [
         [longer(days[7], 2, 1.8), longer(days[8], 3, 2.0)],

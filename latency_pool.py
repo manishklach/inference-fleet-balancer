@@ -9,7 +9,7 @@ from pathlib import Path
 from random import Random
 from statistics import mean
 
-from accelerator_pool import AcceleratorPool
+from accelerator_pool import AcceleratorPool, CapacityUnavailable
 from forecast_comparison import report_forecast
 from queue_replay_example import CHIPS, make_day
 from seed_sweep import run_seed
@@ -35,6 +35,8 @@ def load_curve(samples, chip, output_length, mean_output):
 
 
 class LatencyPool(AcceleratorPool):
+    supports_cache_credit = True
+
     def __init__(self, catalog, capacity_margin=0, training_jobs=None):
         if not isfinite(capacity_margin) or capacity_margin < 0:
             raise ValueError('Capacity margin must be finite and nonnegative')
@@ -58,13 +60,14 @@ class LatencyPool(AcceleratorPool):
 
     def allocate(self, reference, predicted, current=None, uncached_fraction=1):
         inp, out = predicted
-        if inp <= 0 or out < 0:
+        if not isfinite(inp) or not isfinite(out) or inp <= 0 or out < 0:
             raise ValueError("Latency calibration requires positive input rate and nonnegative output rate")
         arrival_rate = inp / self.mean_input
         bin_index = bisect_left(self.lengths, out / arrival_rate)
         if bin_index == len(self.lengths):
-            raise ValueError("Predicted output length exceeds the calibration range")
+            raise CapacityUnavailable("Predicted output length exceeds the calibration range")
         shares = [self.safe_rates[c][bin_index] for c in self.chips]
+        # Both terms are requests/s: offered load and the reference fleet floor.
         required = max(arrival_rate, sum(n * self.safe_rates[c][bin_index]
                                          for n, c in zip(reference, CHIPS)))
         if not 0 <= uncached_fraction <= 1:

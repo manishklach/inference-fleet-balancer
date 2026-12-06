@@ -1,0 +1,4 @@
+(2, 0, 0, 0, 0) 4.63 req/s (80% of additive safe rate): 10/10 pass, p95 range 0.765-0.893s
+(2, 0, 0, 0, 0) 5.79 req/s (100% of additive safe rate): 10/10 pass, p95 range 0.998-1.382s
+(1, 1, 1, 1, 1) 9.36 req/s (80% of additive safe rate): 10/10 pass, p95 range 0.646-0.680s
+(1, 1, 1, 1, 1) 11.70 req/s (100% of additive safe rate): 10/10 pass, p95 range 0.737-0.783s
