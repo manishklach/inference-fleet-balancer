@@ -317,3 +317,45 @@ Each seed gets its own nearest-rank p95 pooled over requests arriving during its
 | All | 144 | 0 | 0 | — | $2.40 | — |
 
 Input-only passed in every new seed/scenario pair. The incremental pass count was zero, and the conditional pass rate is undefined because there were no input-only misses. The extra signals cost $2.40 more per four-window comparison on average. The tuned-only passes seen in the original seed-7 experiment did not recur on these 12 seeds; this sample cannot estimate how often tuning helps given an actual input-only miss.
+
+## Stronger output spikes across the same 12 seeds
+
+Run `python seed_sweep.py --strong`. This extends the previous grid to 13 multipliers from 1.96× to 3.00×. Both policies, the training forecast, spike onsets, and the four test windows per seed are unchanged. Within each row the 12 paired comparisons use seeds 101–112. Only arrivals during the spike count toward each seed's two-second end-to-end p95 target. The bill covers all four complete windows, including startup and drain.
+
+**Reading the table.** “Tuned passes” counts every seed where tuned meets the target. “Tuned-only” counts the subset where input-only misses on that same seed. The conditional percentage uses input-only misses as its denominator. Mean premiums are tuned bill minus input-only bill, first across all pairs and then just the tuned-only passes. A dash means the denominator is zero. Subtotals weight the tested multipliers equally; repeated scenarios on one seed share the same traffic.
+
+| Spike | Pairs | Input-only misses | Tuned passes | Tuned-only | Tuned-only / misses | Mean premium | Mean premium on tuned-only passes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 45 min, 1.96× | 12 | 2 | 10 | 0 | 0% | $2.31 | — |
+| 45 min, 1.98× | 12 | 4 | 10 | 2 | 50% | $2.31 | $1.50 |
+| 45 min, 2.00× | 12 | 6 | 8 | 2 | 33% | $2.63 | $4.13 |
+| 45 min, 2.02× | 12 | 11 | 5 | 4 | 36% | $2.69 | $3.00 |
+| 45 min, 2.04× | 12 | 12 | 2 | 2 | 17% | $3.25 | $2.62 |
+| 45 min, 2.06× | 12 | 12 | 2 | 2 | 17% | $3.19 | $3.37 |
+| 45 min, 2.08× | 12 | 12 | 0 | 0 | 0% | $3.31 | — |
+| 45 min, 2.10× | 12 | 12 | 0 | 0 | 0% | $3.44 | — |
+| 45 min, 2.15× | 12 | 12 | 0 | 0 | 0% | $3.75 | — |
+| 45 min, 2.20× | 12 | 12 | 0 | 0 | 0% | $4.94 | — |
+| 45 min, 2.30× | 12 | 12 | 0 | 0 | 0% | $6.94 | — |
+| 45 min, 2.50× | 12 | 12 | 0 | 0 | 0% | $16.28 | — |
+| 45 min, 3.00× | 12 | 12 | 0 | 0 | 0% | $26.61 | — |
+| 45 min subtotal | 156 | 131 | 37 | 12 | 9% | $6.28 | $2.94 |
+| 60 min, 1.96× | 12 | 0 | 12 | 0 | — | $3.00 | — |
+| 60 min, 1.98× | 12 | 2 | 10 | 0 | 0% | $3.00 | — |
+| 60 min, 2.00× | 12 | 5 | 10 | 3 | 60% | $3.31 | $3.75 |
+| 60 min, 2.02× | 12 | 10 | 6 | 4 | 40% | $3.37 | $4.31 |
+| 60 min, 2.04× | 12 | 11 | 4 | 3 | 27% | $3.94 | $4.25 |
+| 60 min, 2.06× | 12 | 12 | 2 | 2 | 17% | $3.81 | $4.50 |
+| 60 min, 2.08× | 12 | 12 | 0 | 0 | 0% | $4.00 | — |
+| 60 min, 2.10× | 12 | 12 | 0 | 0 | 0% | $4.19 | — |
+| 60 min, 2.15× | 12 | 12 | 0 | 0 | 0% | $4.69 | — |
+| 60 min, 2.20× | 12 | 12 | 0 | 0 | 0% | $6.00 | — |
+| 60 min, 2.30× | 12 | 12 | 0 | 0 | 0% | $8.00 | — |
+| 60 min, 2.50× | 12 | 12 | 0 | 0 | 0% | $20.19 | — |
+| 60 min, 3.00× | 12 | 12 | 0 | 0 | 0% | $33.16 | — |
+| 60 min subtotal | 156 | 124 | 44 | 12 | 10% | $7.74 | $4.19 |
+| All | 312 | 255 | 81 | 24 | 9% | $7.01 | $3.56 |
+
+**Where the target first breaks.** At 45 minutes, input-only first missed at 1.96× (2 of 12 seeds); tuned first bought extra passes at 1.98× (2 of 4 misses). At 60 minutes, input-only first missed at 1.98× (2 of 12); tuned first bought extra passes at 2.00× (3 of 5 misses). At 2.06× both durations saw input-only miss all 12 seeds and tuned pass two. Neither policy passed on any seed at the sampled strengths from 2.08× through 3.00×.
+
+Across this grid tuned met the deadline on 24 of 255 input-only misses (9.4%). The average extra bill was $3.56 on those 24 comparisons and $7.01 across all 312 comparisons. Those averages depend on how often each severity appears; this grid deliberately includes severe overloads.
