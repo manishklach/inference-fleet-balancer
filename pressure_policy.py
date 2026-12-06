@@ -41,18 +41,23 @@ class Controller:
         return choose_target(BASE[slot], ingress, usual_input, 1.5, 1)
 
 
-def longer(day, first, factor):
-    return [[(at, inp, round(out * factor) if first <= slot < first + 3 else out)
+def longer(day, first, factor, duration=3):
+    return [[(at, inp, round(out * factor) if first <= slot < first + duration else out)
              for at, inp, out in jobs] for slot, jobs in enumerate(day)]
+
+
+def fit_forecast(training_days):
+    forecast = []
+    for slot in range(len(BASE)):
+        jobs = [job for day in training_days for job in day[slot]]
+        forecast.append((sum(j[1] for j in jobs) / (len(training_days) * SLOT),
+                         sum(j[2] for j in jobs) / (len(training_days) * SLOT), mean(j[2] for j in jobs)))
+    return forecast
 
 
 def backtest():
     days = [make_day() for _ in range(11)]
-    forecast = []
-    for slot in range(len(BASE)):
-        jobs = [job for day in days[:7] for job in day[slot]]
-        forecast.append((sum(j[1] for j in jobs) / (7 * SLOT),
-                         sum(j[2] for j in jobs) / (7 * SLOT), mean(j[2] for j in jobs)))
+    forecast = fit_forecast(days[:7])
     validation = [
         [longer(days[7], 2, 1.8), longer(days[8], 3, 2.0)],
         [add_burst(days[7], 2, 1.45, 41), add_burst(days[8], 3, 1.55, 42)],

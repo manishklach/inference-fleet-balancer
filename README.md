@@ -134,3 +134,50 @@ All three queue steps tied for each output trigger. The selected pair is **2.5×
 All nine held-out comparisons pass. On longer outputs the tuned policy saves $7.50 versus the published multi-signal policy, with p95 increasing by 601 ms. Input-only remains the least expensive tested baseline across these scenarios. These are alternative synthetic scenarios built from the same two held-out windows; the sum weights each scenario equally and is not a forecast of production spending.
 
 To apply the selected pair, append `--output-trigger 2.5 --queue-step 4` to the multi-signal recommendation command above. Omitting these flags preserves the published behavior.
+
+## When do the extra signals pay for themselves?
+
+Run `python spike_sweep.py` for a paired sensitivity analysis. Each row holds arrivals, input lengths, and realized output lengths identical across the two policies. Only the output length changes across severity settings. Both policies use the published input trigger and reserve; the tuned policy also uses the frozen 2.5× output trigger and four waiting requests per extra worker. The target is pooled end-to-end p95 at most 2 seconds.
+
+The experiment fits the same seven training days and evaluates four fresh two-hour windows (seed-7 days 12–15). Spikes begin at minutes 15, 30, 45, and 60 respectively. Each row reports the total simulated bill across those four windows and p95 across all their requests, including time outside the spike. A 1× row is an ordinary-traffic control. The sweep includes finer steps near 2× to resolve the transition between passing and missing the target. Rows reuse the same windows; they are alternative scenarios, not independent samples.
+
+**Only the tuned policy passed at 2.05× for 60 minutes.** Its extra $6.75 (8.9%) moved p95 from 2.099 s to 1.811 s. At 2× for the same duration input-only still passed for less; at 2.1× both missed. For 15-minute spikes both passed through 2.25× and both missed from 2.5×. For 45-minute spikes both passed through 2.05× and both missed from 2.1×. These are tested points, not universal cutoffs. The controller can only change its target at the next quarter-hour, and new workers still need startup time. A faster response can reduce backlog without bringing pooled p95 under the deadline.
+
+| Spike minutes | Output multiplier | Input only: bill / p95 (s) | Tuned: bill / p95 (s) |
+| ---: | ---: | ---: | ---: |
+| 15 | 1 | $75.80 / 0.620 | $77.30 / 0.615 |
+| 15 | 1.5 | $75.80 / 0.699 | $77.30 / 0.695 |
+| 15 | 2 | $75.80 / 0.964 | $78.80 / 0.959 |
+| 15 | 2.05 | $75.80 / 1.032 | $79.55 / 1.024 |
+| 15 | 2.1 | $75.80 / 1.139 | $78.80 / 1.134 |
+| 15 | 2.15 | $75.80 / 1.260 | $80.30 / 1.257 |
+| 15 | 2.2 | $75.80 / 1.453 | $79.55 / 1.448 |
+| 15 | 2.25 | $75.80 / 1.802 | $79.55 / 1.800 |
+| 15 | 2.5 | $75.81 / 14.743 | $81.06 / 13.835 |
+| 15 | 2.75 | $75.84 / 44.296 | $84.84 / 39.980 |
+| 15 | 3 | $75.89 / 86.686 | $84.89 / 78.424 |
+| 15 | 4 | $76.09 / 286.448 | $85.05 / 189.388 |
+| 45 | 1 | $75.80 / 0.620 | $77.30 / 0.615 |
+| 45 | 1.5 | $75.80 / 0.849 | $77.30 / 0.834 |
+| 45 | 2 | $75.80 / 1.717 | $81.05 / 1.614 |
+| 45 | 2.05 | $75.80 / 1.936 | $81.80 / 1.658 |
+| 45 | 2.1 | $75.80 / 2.280 | $81.05 / 2.134 |
+| 45 | 2.15 | $75.80 / 2.661 | $83.30 / 2.268 |
+| 45 | 2.2 | $75.80 / 3.366 | $82.55 / 2.849 |
+| 45 | 2.25 | $75.80 / 4.394 | $83.30 / 4.227 |
+| 45 | 2.5 | $75.84 / 48.875 | $88.56 / 27.934 |
+| 45 | 2.75 | $76.04 / 153.420 | $102.84 / 45.077 |
+| 45 | 3 | $76.28 / 278.635 | $102.89 / 84.791 |
+| 45 | 4 | $78.06 / 836.569 | $103.11 / 229.121 |
+| 60 | 1 | $75.80 / 0.620 | $77.30 / 0.615 |
+| 60 | 1.5 | $75.80 / 0.907 | $77.30 / 0.892 |
+| 60 | 2 | $75.80 / 1.859 | $82.55 / 1.725 |
+| 60 | 2.05 | $75.80 / 2.099 | $82.55 / 1.811 |
+| 60 | 2.1 | $75.80 / 2.465 | $82.55 / 2.277 |
+| 60 | 2.15 | $75.80 / 2.902 | $83.30 / 2.432 |
+| 60 | 2.2 | $75.81 / 3.702 | $84.05 / 3.244 |
+| 60 | 2.25 | $75.81 / 5.004 | $84.05 / 4.683 |
+| 60 | 2.5 | $75.87 / 51.206 | $93.06 / 28.959 |
+| 60 | 2.75 | $76.15 / 157.518 | $109.59 / 45.077 |
+| 60 | 3 | $76.49 / 311.768 | $109.64 / 84.791 |
+| 60 | 4 | $82.01 / 1070.854 | $109.86 / 229.121 |
