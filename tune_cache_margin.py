@@ -42,9 +42,12 @@ class CatalogFallback:
         return self.last
 
 
-def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False, instant_start=False):
+def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False, instant_start=False,
+             spike_slots=3, factor=2.06):
     rng = Random(seed)
-    traces = [(sessions(rng, start), start) for start in (1, 2, 3, 4)]
+    if spike_slots not in range(1, len(BASE) - 4 + 1):
+        raise ValueError('Every spike must fit in all four operating windows')
+    traces = [(sessions(rng, start, spike_slots, factor), start) for start in (1, 2, 3, 4)]
     # Diagnostic counterfactual: only replayed boot time changes.
     chips = [(p, d, price, 0) for p, d, price, _ in pool.chips] if instant_start else pool.chips
     results = {}
@@ -67,7 +70,7 @@ def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False,
                     policy = CatalogFallback(policy, initial[0], fallback)
                 def observe(slot, offset, kind, wait, service):
                     phase = slot - start
-                    if 0 <= phase < 3:
+                    if 0 <= phase < spike_slots:
                         counts[phase, "requests"] += 1
                         counts[phase, "wait"] += wait
                         counts[phase, "service"] += service
@@ -79,7 +82,7 @@ def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False,
                 if hold_last:
                     counts["infeasible"] += policy.failures
                 left = sum(map(len, day[:start]))
-                size = sum(map(len, day[start:start+3]))
+                size = sum(map(len, day[start:start+spike_slots]))
                 times.extend(lags[left:left+size])
                 cost += bill
         except ValueError as error:

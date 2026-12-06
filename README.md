@@ -46,6 +46,27 @@ The extra reserve recovered six passes and lost zero. The paired pass-rate gain 
 
 Run `python tune_spike_reserve.py` to reproduce the diagnosis, validation selection and fresh-seed comparison. [Per-seed results](docs/spike-reserve-results.txt)
 
+### Where does 17% headroom start missing?
+
+The two frozen policies ran on the same 48 fresh seeds (1201–1248) at each spike strength and duration. Each trace covers four two-hour operating windows with spike starts staggered across minutes 15, 30, 45 and 60. The multiplier applies to output tokens on turns arriving inside the spike; those outputs also become part of the prefix for later turns. Both controllers keep the same cache-aware forecast and router, 15-minute cadence, worker startup delays, accelerator catalog and catalog-maximum fallback.
+
+| Minutes | Output multiplier | 15% passes · rate [95% CI] | 17% passes · rate [95% CI] | 15% mean bill $ [95% CI] | 17% mean bill $ [95% CI] | Extra $ for 17% [95% CI] |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 45 | 1.95× | 48/48 · 100.0% [92.6, 100.0] | 48/48 · 100.0% [92.6, 100.0] | 125.28 [124.85, 125.70] | 126.88 [126.45, 127.30] | 1.60 [1.24, 1.97] |
+| 45 | 2.06× | 41/48 · 85.4% [72.8, 92.8] | 48/48 · 100.0% [92.6, 100.0] | 130.14 [129.61, 130.67] | 131.77 [131.30, 132.24] | 1.63 [1.35, 1.90] |
+| 45 | 2.16× | 33/48 · 68.8% [54.7, 80.1] | 44/48 · 91.7% [80.4, 96.7] | 134.63 [133.75, 135.55] | 136.47 [135.58, 137.39] | 1.84 [1.51, 2.19] |
+| 45 | 2.30× | 18/48 · 37.5% [25.2, 51.6] | 32/48 · 66.7% [52.5, 78.3] | 150.13 [149.30, 151.05] | 151.71 [150.85, 152.62] | 1.58 [1.34, 1.82] |
+| 60 | 1.95× | 48/48 · 100.0% [92.6, 100.0] | 48/48 · 100.0% [92.6, 100.0] | 132.01 [131.60, 132.41] | 133.54 [133.12, 133.96] | 1.53 [1.16, 1.91] |
+| 60 | 2.06× | 47/48 · 97.9% [89.1, 99.6] | 48/48 · 100.0% [92.6, 100.0] | 138.42 [137.89, 138.95] | 140.10 [139.57, 140.63] | 1.68 [1.41, 1.95] |
+| 60 | 2.16× | 42/48 · 87.5% [75.3, 94.1] | 48/48 · 100.0% [92.6, 100.0] | 143.65 [142.82, 144.50] | 145.48 [144.66, 146.30] | 1.83 [1.47, 2.20] |
+| 60 | 2.30× | 29/48 · 60.4% [46.3, 73.0] | 42/48 · 87.5% [75.3, 94.1] | 161.25 [160.16, 162.43] | 163.11 [161.95, 164.35] | 1.86 [1.58, 2.14] |
+
+For 45-minute spikes the first tested strength with a miss was **2.16×** (4/48 misses). For 60-minute spikes the first tested strength with a miss was **2.30×** (6/48 misses).
+
+A seed passes when the nearest-rank p95 of all requests arriving during its four spikes is at most two seconds. Bills include all eight simulated hours. A longer spike includes extra arrivals after the controller has had time to react, so its pooled p95 can fall even when its total bill rises. Treat the first observed miss as a point on this grid; finer strengths and unseen seeds can behave differently.
+
+Intervals are pointwise across 48 seeds per cell. Pass rates use Wilson intervals. Mean bills and paired bill differences use 10,000 whole-seed bootstrap draws. The same seeds span the grid, so the 384 paired records represent 48 independent seeds. Run `python stress_reserve.py --report-only` for the table statistics, paired pass-rate differences and recovered/lost counts, or `python stress_reserve.py` to regenerate the traces. [Per-seed bills and spike p95](docs/reserve-stress.csv)
+
 ### Explore the project
 
 [Read the illustrated guide](docs/balancer-guide.md) for the selection diagram, a worked routing example, a startup timeline, and a breakdown of the advantages and disadvantages.

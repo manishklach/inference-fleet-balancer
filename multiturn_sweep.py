@@ -16,7 +16,7 @@ from queue_replay_example import SLOT, replay
 from reactive_balancer import BASE
 
 
-def sessions(rng, first=None):
+def sessions(rng, first=None, spike_slots=3, factor=2.06):
     day = [[] for _ in BASE]
     session = 0
     for slot, frequency in enumerate((1, 1.25, 1.75, 2.25, 2, 1.5, 1.25, 1)):
@@ -31,8 +31,8 @@ def sessions(rng, first=None):
                 new_tokens = max(1, round(rng.lognormvariate(6.6 if not turn else 4.9, .45)))
                 inp = prefix + new_tokens
                 out = max(1, round(rng.lognormvariate(4.15 + .08 * index, .8)))
-                if first is not None and first <= index < first + 3:
-                    out = round(out * 2.06)
+                if first is not None and first <= index < first + spike_slots:
+                    out = round(out * factor)
                 day[index].append((at % SLOT, inp, out, session, prefix))
                 prefix = inp + out
                 at += rng.uniform(25, 70)
