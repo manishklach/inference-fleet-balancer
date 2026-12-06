@@ -143,6 +143,31 @@ def select(days, forecast, mixed, cache):
     return best
 
 
+def rebalance(days, forecast, baseline, mixed, cache):
+    """Greedy descent over whole-day schedules, changing one slot at a time."""
+    metrics, schedule = baseline
+    while True:
+        best_metrics, best_schedule = metrics, schedule
+        for slot, (n, t) in enumerate(schedule):
+            alternatives = [(n - 1, t), (n, t - 1)]
+            if mixed:
+                alternatives.extend([(n - 1, t + 1), (n + 1, t - 2)])
+            for a, b in alternatives:
+                if min(a, b) < 0 or a + b == 0:
+                    continue
+                trial = schedule.copy()
+                trial[slot] = (a, b)
+                key = tuple(trial)
+                if key not in cache:
+                    cache[key] = score(days, forecast, trial)
+                result = cache[key]
+                if result[1] <= 2 and result[0] < best_metrics[0]:
+                    best_metrics, best_schedule = result, trial
+        if best_schedule is schedule:
+            return metrics, schedule
+        metrics, schedule = best_metrics, best_schedule
+
+
 if __name__ == "__main__":
     days = [make_day() for _ in range(11)]
     forecast = []
@@ -152,9 +177,12 @@ if __name__ == "__main__":
                          sum(j[2] for j in jobs) / (7 * SLOT),
                          mean(j[2] for j in jobs)))
     cache = {}
-    for label, mixed in [("Nvidia only", False), ("Mixed allowed", True)]:
-        validation, schedule = select(days[7:9], forecast, mixed, cache)
-        test = score(days[9:], forecast, schedule)
-        print(label, schedule)
-        for split, (cost, p95, fraction) in [("validation", validation), ("test", test)]:
-            print(f"  {split:10} ${cost:.2f}  p95={p95:.3f}s  on time={fraction:.2%}")
+    for label, mixed in [("Nvidia only", False), ("Mixed", True)]:
+        baseline = select(days[7:9], forecast, mixed, cache)
+        flexible = rebalance(days[7:9], forecast, baseline, mixed, cache)
+        for policy, (validation, schedule) in [("base/peak", baseline),
+                                               ("15-minute", flexible)]:
+            test = score(days[9:], forecast, schedule)
+            print(label, policy, schedule)
+            for split, (cost, p95, fraction) in [("validation", validation), ("test", test)]:
+                print(f"  {split:10} ${cost:.2f}  p95={p95:.3f}s  on time={fraction:.2%}")

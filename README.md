@@ -1,6 +1,6 @@
-# Choosing an inference fleet by replaying requests
+# Inference Fleet Balancer
 
-This standard-library Python example selects Nvidia and Trainium instance counts by replaying individual requests. Its objective is the lowest simulated bill among candidate schedules whose validation p95 end-to-end latency is at most 2 seconds. A second search applies the same rule to Nvidia-only schedules.
+Choose Nvidia and Trainium counts for each 15-minute slot under a 2-second end-to-end p95 target. The balancer uses historical request replay to price and validate schedules before applying them to held-out traffic.
 
 ## Run the example
 
@@ -10,12 +10,14 @@ With Python 3.11, run `python queue_replay_example.py`. No accounts, hardware, p
 
 Each split covers two synthetic two-hour operating windows. Each row reports the total bill for that split and the nearest-rank p95 across its pooled requests. On time means completion within 2 seconds of arrival, including queueing.
 
-| Fleet | Off-peak | Peak | Validation cost / p95 | Held-out cost / p95 | Held-out on time |
-| --- | --- | --- | --- | --- | --- |
-| Nvidia only | 2 Nvidia | 3 Nvidia | $28.90 / 0.849 s | $28.90 / 0.884 s | 99.79% |
-| Both chips available | 2 Nvidia | 2 Nvidia + 1 Trainium | $27.40 / 1.028 s | $27.40 / 1.064 s | 99.62% |
+| Schedule | Validation cost / p95 | Held-out cost / p95 | Held-out on time |
+| --- | --- | --- | --- |
+| Base/peak Nvidia only | $28.90 / 0.849 s | $28.90 / 0.884 s | 99.79% |
+| Base/peak mixed | $27.40 / 1.028 s | $27.40 / 1.064 s | 99.62% |
+| 15-minute Nvidia only | $27.20 / 1.560 s | $27.20 / 1.400 s | 96.97% |
+| 15-minute mixed | $25.70 / 1.665 s | $25.70 / 1.540 s | 96.80% |
 
-The mixed schedule saves $1.50 (5.2%) on the held-out trace. Its p95 rises by 180 ms and stays within the target. Both policies retain two Nvidia instances for the whole window. Their only difference is the peak worker: for two 45-minute peaks, the $1/hour price difference accounts for the savings.
+The 15-minute mixed fleet starts with one Nvidia, adds a second at minute 15, adds one Trainium at minute 30, and retires Trainium at minute 75. The 15-minute Nvidia-only fleet follows the same schedule with an Nvidia as the third worker. Both base/peak baselines start with two Nvidia. Delaying the second Nvidia saves $1.70 across the two windows, including avoided prewarming. Mixing chips saves another $1.50 versus the equally flexible Nvidia-only fleet. Compared with the previous mixed schedule, held-out p95 increases by 476 ms.
 
 ## Traffic and chronological split
 
@@ -26,6 +28,12 @@ The generator uses seed 7 and eight 15-minute slots per day. Poisson arrivals va
 Rank slots by forecast input rate divided by Nvidia prefill throughput plus forecast output rate divided by Nvidia decode throughput. The three highest-ranked slots form the peak (slots 3–5, counting from 1). Search zero through six base instances of each permitted type, with at least one base worker, and zero through two additional peak workers in every permitted combination. A fleet that permits both chips may choose all Nvidia or all Trainium.
 
 Replay each candidate on validation, discarding candidates above the p95 target. Minimize actual billed cost, breaking cost ties by lower validation p95. Scheduled instance-hours provide a lower bound on the bill because prewarming and draining can add time. Searching in lower-bound order lets the script stop once every remaining schedule must cost more than the best feasible one. The optimum applies to this candidate family. Held-out requests play no part in the choice.
+
+### Fifteen-minute rebalancing
+
+Starting from each validation-selected baseline, change one of the eight slots at a time. Try removing one worker of either type, swapping one Nvidia for one Trainium, or swapping two Trainium for one Nvidia. Keep at least one worker per slot. Score the full two-day validation trace for each trial so queue carryover, startup, and draining affect its score. Apply the feasible change with the largest bill reduction and repeat until none improves cost. Nvidia-only uses the same procedure restricted to Nvidia workers.
+
+This greedy search finds a local solution among these moves. The resulting counts can rise or fall at each boundary. The schedule is learned offline and frozen before testing. A pooled p95 target allows some individual slots to exceed 2 seconds.
 
 ## Router, simulator, and billing
 
