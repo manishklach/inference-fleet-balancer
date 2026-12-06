@@ -94,12 +94,14 @@ class TunedPoolController(Controller):
         return self.pool.allocate(reference, mix, self.current)
 
 
-def make_allocator(catalog, mode):
+def make_allocator(catalog, mode, capacity_margin=0):
     if mode == "throughput":
+        if capacity_margin:
+            raise ValueError("Capacity margin requires latency allocation")
         return AcceleratorPool(catalog)
     if mode == "latency":
         from latency_pool import LatencyPool
-        return LatencyPool(catalog)
+        return LatencyPool(catalog, capacity_margin)
     raise ValueError(f"Unknown allocator: {mode}")
 
 
@@ -107,10 +109,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", type=Path, default=Path(__file__).with_name("example_accelerators.json"))
     parser.add_argument("--allocator", choices=("latency", "throughput"), default="latency")
+    parser.add_argument("--capacity-margin", type=float, default=0, help="Fractional extra calibrated capacity")
     parser.add_argument("--thresholds", nargs=3, metavar=("INPUT", "OUTPUT", "QUEUE"),
                         default=("1.5", "2.5", "4"))
     args = parser.parse_args()
-    pool = make_allocator(json.loads(args.catalog.read_text(encoding="utf-8-sig")), args.allocator)
+    pool = make_allocator(json.loads(args.catalog.read_text(encoding="utf-8-sig")), args.allocator, args.capacity_margin)
     rng = Random(7)
     training = [make_day(rng) for _ in range(7)]
     forecast = fit_forecast(training)

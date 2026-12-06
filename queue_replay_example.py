@@ -51,7 +51,7 @@ class Worker:
         return max(now, ready) + self.predicted_work - min(elapsed, head_duration)
 
 
-def replay(day, forecast, schedule, boundary=None, chips=CHIPS):
+def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None):
     workers, latency = [], []
     cost = 0
 
@@ -125,6 +125,8 @@ def replay(day, forecast, schedule, boundary=None, chips=CHIPS):
             w.pending.append((w.actual_free, predicted[w.kind]))
             w.predicted_work += predicted[w.kind]
             latency.append(w.actual_free - arrival)
+            if on_request is not None:
+                on_request(slot, offset, w.kind, start - arrival, w.actual_free - start)
     cost += sum(bill(w, len(day) * SLOT) for w in workers)
     return cost, latency
 

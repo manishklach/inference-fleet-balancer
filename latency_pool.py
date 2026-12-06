@@ -4,7 +4,7 @@ import json
 from bisect import bisect_left
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
-from math import ceil
+from math import ceil, isfinite
 from pathlib import Path
 from random import Random
 from statistics import mean
@@ -35,7 +35,10 @@ def load_curve(samples, chip, output_length, mean_output):
 
 
 class LatencyPool(AcceleratorPool):
-    def __init__(self, catalog):
+    def __init__(self, catalog, capacity_margin=0):
+        if not isfinite(capacity_margin) or capacity_margin < 0:
+            raise ValueError('Capacity margin must be finite and nonnegative')
+        self.capacity_margin = capacity_margin
         super().__init__(catalog)
         rng = Random(7)
         jobs = [job for _ in range(7) for slot in make_day(rng) for job in slot]
@@ -64,7 +67,7 @@ class LatencyPool(AcceleratorPool):
         shares = [self.safe_rates[c][bin_index] for c in self.chips]
         required = max(arrival_rate, sum(n * self.safe_rates[c][bin_index]
                                          for n, c in zip(reference, CHIPS)))
-        return self.choose_counts(required, shares, current)
+        return self.choose_counts(required * (1 + self.capacity_margin), shares, current)
 
 
 if __name__ == "__main__":

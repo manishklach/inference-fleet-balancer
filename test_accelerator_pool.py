@@ -1,4 +1,4 @@
-"""Regression checks for non-default catalogs and capacity accounting."""
+﻿"""Regression checks for non-default catalogs and capacity accounting."""
 import unittest
 
 from accelerator_pool import AcceleratorPool
@@ -41,10 +41,13 @@ class LatencyAllocatorTests(unittest.TestCase):
         pool = LatencyPool.__new__(LatencyPool)
         profile = dict(prefill=6000, decode=1000, hourly=3, startup=120, limit=4)
         AcceleratorPool.__init__(pool, {"a": profile, "b": dict(profile, hourly=1)})
+        pool.capacity_margin = 0
         pool.mean_input = 100
         pool.lengths = (50, 100)
         pool.safe_rates = {CHIPS[0]: (4, 2), CHIPS[1]: (2, 1), pool.chips[1]: (4, 0)}
         self.assertEqual(pool.allocate((1, 0), (500, 260)), (3, 0))
         self.assertEqual(pool.allocate((1, 0), (500, 250)), (0, 2))
+        pool.capacity_margin = .25
+        self.assertEqual(pool.allocate((1, 0), (500, 260)), (4, 0))
         with self.assertRaises(ValueError):
             pool.allocate((1, 0), (500, 505))

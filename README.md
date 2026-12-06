@@ -517,3 +517,32 @@ Intervals are pointwise 95%. Per-strength pass rates use Wilson intervals. Durat
 **Outcome.** With the forecast and router frozen, latency-aware allocation recovered 153 of 180 cases for 45-minute spikes and 176 of 180 for 60-minute spikes. The throughput arm reproduced the previously published bills and missed all 360 cases. Mean savings per four-window comparison were $3.08 and $2.71 respectively. The largest remaining gap was the 45-minute, 2.06× spike: 20/36 seeds passed, versus 32/36 for 60 minutes at the same strength. These are paired simulation results for this catalog and traffic distribution.
 
 A bootstrap of all-zero outcomes gives a zero-width interval for the throughput arm. Across the 36 independent seeds, zero saw any throughput-only pass at any tested strength or duration. A two-sided exact 95% interval for that seed-level event is 0%–9.7%.
+
+## Diagnosing the 45-minute, 2.06× misses
+
+Run `python spike_diagnosis.py` to reproduce the baseline, a fixed capacity-margin intervention and a startup diagnostic. The original seed-7 calibration, five-chip catalog, forecast weights, 1.5×/1.9×/4 scaling thresholds and per-request router are common to both allocator arms. The replay records each request's arrival phase, assigned accelerator, wait until service and realized service time. Those diagnostics are observed after dispatch and never enter routing or forecasting.
+
+### Where the misses occurred
+
+On the 16 original seeds that failed, **69,203 of 70,989 late requests (97.5%) arrived during the first two slots**. For 67,734 (95.4%), service alone took at most two seconds; waiting pushed total latency past the deadline. The deadline is end-to-end, so a long queue can cause an otherwise short request to miss.
+
+| Spike arrival time | Baseline late, in the 16 failed seeds | Baseline late, in the 20 passing seeds | With margin, same 16 failed seeds |
+| --- | ---: | ---: | ---: |
+| First 15 minutes | 7.26% | 5.84% | 1.24% |
+| Minutes 15–30 | 8.99% | 5.60% | 0.79% |
+| Minutes 30–45 | 0.44% | 0.45% | 0.48% |
+
+These percentages pool requests within each cohort; the pass/fail decision is made separately for each seed across its four windows. The largest difference between failing and passing seeds occurred in the second slot. By the final slot both cohorts had nearly the same miss fraction. The calibrated capacity is a steady-load estimate. A spike beginning at a decision boundary first encounters a mix selected from pre-spike observations, and scale-ups at subsequent boundaries take time to become ready.
+
+**Startup counterfactual.** Keeping the original allocator and setting every worker's startup time to zero recovered all 16 failures. On those seeds the mean of the 16 seed-level spike p95 values fell from 2.220 s to 1.502 s. This isolates the effect of readiness delay and its downstream queue feedback in the simulator. The implementable fix below retains real simulated startup times.
+
+### Tested fix and cost
+
+The opt-in margin requires 25% more calibrated requests/s before selecting the cheapest feasible integer worker mix at each decision, including initial prewarming. It can change both counts and chip types. It uses no signal about when the spike will start. The same fixed 25% setting was tested on the original seeds and confirmed on 36 separate seeds (201–236); the experiment did not search for the cheapest margin.
+
+| Seeds | Baseline passes [95% CI] | Margin passes [95% CI] | Paired change, percentage points [95% CI] | Mean full bills, baseline / margin | Extra cost [95% CI] |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original 101–136 | 20/36, 55.6% [39.6%, 70.5%] | 36/36, 100% [90.4%, 100%] | +44.4 [27.8, 61.1] | $97.74 / $130.48 | $32.74 [$32.36, $33.11] |
+| Fresh 201–236 | 21/36, 58.3% [42.2%, 72.9%] | 36/36, 100% [90.4%, 100%] | +41.7 [27.8, 58.3] | $97.86 / $130.83 | $32.97 [$32.65, $33.29] |
+
+Each pass is based on the unrounded p95 for spike arrivals across four paired windows. Each bill covers all four full two-hour windows. The pass rates use Wilson intervals; the paired pass-rate and cost differences use 10,000 bootstrap resamples of whole seeds. The 25% margin raised the measured bill by about one-third; 36/36 is an observed result on synthetic traces. To enable it for catalog recommendations or the one-window demo, pass `--capacity-margin 0.25` with latency allocation. The default remains zero.
