@@ -23,4 +23,6 @@ Run the historical Python commands from a checkout with Python 3.11. For the sta
 | Overdue service sensitivity, 35%, 2.50× | `review_backtest.py` | 2001–2048; pooled spike and worst spike slot | [Results](review-backtest.txt) |
 | Additive capacity on warm fleets | `validate_capacity.py` | Held-out service sample 31415; arrivals 31000–31009 | [Calibration check](multiworker-calibration.txt) |
 
+The [C++ benchmark guide](how-to-benchmark.md) covers the 36-run Sydney scaling experiment, the timing boundary, paired policy scoring and result retrieval. [Linux serial output](ec2-study-serial.jsonl) · [All trial times](ec2-thread-scaling.json)
+
 For traceability, use the Git revision with the archived results; the review started at `5a0e0b3`. The [artifact checksum index](artifact-sha256.json) records SHA-256 digests of the synthetic catalog and result files after normalizing line endings to LF. Run `python verify_artifacts.py` to check them. Earlier studies with tables only are preserved in the results archive.

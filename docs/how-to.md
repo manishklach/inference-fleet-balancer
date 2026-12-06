@@ -1,5 +1,7 @@
 # Run the reactive balancer
 
+For the standalone C++ reserve study, including local builds, EC2 benchmarking and cleanup, use the [C++ how-to](how-to-benchmark.md).
+
 Clone the repository and run with Python 3.11. Both scripts use the standard library.
 
 ```sh

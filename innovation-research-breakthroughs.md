@@ -34,6 +34,10 @@ All eight archived 35% failures passed with instant startup. With normal delays,
 
 Each row is a separate paired experiment with frozen settings. Cross-duration sweeps measured the premium on lighter traffic too. At 1.95× and 2.06×, 17% and 30% both passed every trace in the later 48-seed sweep. At 2.50×, 30% still missed 23/48 shorter spikes. Instant-startup counterfactuals and phase-specific late counts localized most of that exposure to the first half-hour. The latest experiment follows the eight residual 35% misses. [Reserve economics](README.md#when-does-30-reserve-earn-its-premium) · [Eight-miss follow-up](README.md#the-eight-misses-at-35-reserve)
 
+## Running the full study in standalone C++
+
+The standalone executable reproduced the two reserve policies on the matched single-seed benchmark across 342,236 dispatches, with a 35.16× end-to-end speedup over Python on the Ryzen host. On Sydney EC2, eight workers took the full validation and held-out study from 15.30 to 2.90 seconds. All 36 timed runs through 32 workers matched the independent serial output across 249 records. [Benchmark methods](docs/how-to-benchmark.md) · [Scaling story](docs/blog/scaling-the-cpp-backtest.md)
+
 ## How to interpret and reproduce the evidence
 
 The observation for a pass-rate interval is a seed. In the recent experiments, each seed supplies four two-hour windows with different spike starts. The p95 pools spike arrivals, and the bill covers all four windows. Matching seed and scenario across policies preserves the pairing for cost and pass-rate differences. The number of requests can be large even when uncertainty across seeds is material. The comparisons assume open-loop arrivals, calibrated synthetic worker profiles and append-only conversation prefixes. Deployment would require measured service curves, startup distributions and real traffic from the intended model. [Deployment guide](docs/how-to.md) · [Per-seed stress data](docs/strong-reserve-stress.csv) · [Experiment ledger](README.md)

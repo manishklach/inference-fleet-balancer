@@ -2,6 +2,8 @@
 
 A CPU-based simulator for choosing accelerator counts every 15 minutes and routing each inference request to a worker. It evaluates Nvidia, Trainium, AMD, TPU and Positron profiles against a two-second end-to-end p95 target. The prices, service rates, traffic and startup times are synthetic.
 
+**Start here:** [Build the C++ backtest and reproduce the EC2 benchmark](docs/how-to-benchmark.md) · [Run the Python controller and adapt it for deployment](docs/how-to.md) · [Read the scaling story](docs/blog/scaling-the-cpp-backtest.md)
+
 ## Standalone C++ backtest
 
 The complete multi-turn reserve study runs on CPU with a C++17 compiler and CMake 3.19+. The executable generates training and evaluation traffic from seeds, fits the forecast, calibrates the five pools, adjusts capacity every 15 minutes, routes individual requests with prefix caching, and reports spike p95 and the simulated bill. The five synthetic hardware profiles are compiled into this build. Historical experiment drivers and the configurable Python API are still available.
@@ -53,7 +55,7 @@ The lowest median was **2.90 s at 8 workers**. Compared with eight workers, 16 w
 
 Each line uses its own host's one-thread median as the baseline. Vertical bars span the observed runs. Shading marks worker counts above the EC2 vCPU count.
 
-All 36 timed runs matched an independent EC2 single-thread run byte for byte across all 249 records, including each validation and held-out score and the bootstrap and confidence-interval summaries. The 105 records also present in the Windows archive passed a numeric comparison (absolute tolerance 1e-10, relative tolerance 1e-12). Reproduce with `python benchmark_study.py PATH_TO_EXECUTABLE 1 2 4 8 16 32`. [EC2 timings and output digest](docs/ec2-thread-scaling.json)
+All 36 timed runs matched an independent EC2 single-thread run byte for byte across all 249 records, including each validation and held-out score and the bootstrap and confidence-interval summaries. The 105 records also present in the Windows archive passed a numeric comparison (absolute tolerance 1e-10, relative tolerance 1e-12). Reproduce with `python benchmark_study.py PATH_TO_EXECUTABLE 1 2 4 8 16 32`. [EC2 timings and output digest](docs/ec2-thread-scaling.json) · [All 249 Linux records](docs/ec2-study-serial.jsonl) · [Build, benchmark, retrieve results and terminate EC2](docs/how-to-benchmark.md)
 
 ### Single-seed performance across implementations
 
@@ -144,6 +146,7 @@ Run `python review_backtest.py` to reproduce this comparison and `python validat
 - [Full results with confidence intervals, graphs and diagrams](EXPERIMENTS.md)
 - [Verified review findings and simulator assumptions](docs/review-findings.md)
 - [Research retrospective](innovation-research-breakthroughs.md) and [deployment guide](docs/how-to.md)
+- [What happened when eight vCPUs ran 32 backtest workers?](docs/blog/scaling-the-cpp-backtest.md)
 - [From token forecasts to fleet decisions](docs/blog/from-tokens-to-fleets.md) and [the startup window](docs/blog/the-startup-window.md)
 
 ## Earlier experiment links
