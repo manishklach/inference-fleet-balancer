@@ -371,7 +371,7 @@ The forecast uses seven training windows for seasonal norms, two validation wind
 | Time-slot means | 472.13 | 202.64 |
 | Recent traffic with fitted weights | 357.77 | 134.51 |
 
-Validation selected weights of **1 for arrival rate, 0 for mean prompt length and 1 for mean completed response length**. To try another persistence assumption, run `python demand_forecast.py --weights 0.5 0.5 1`. This opt-in forecast estimates offered demand; measuring its effect on fleet cost and p95 would require a separate policy backtest. The policy confidence intervals below use the original frozen forecast.
+Validation selected weights of **1 for arrival rate, 0 for mean prompt length and 1 for mean completed response length**. To try another persistence assumption, run `python demand_forecast.py --weights 0.5 0.5 1`. This forecast estimates offered demand. The [forecast-controller comparison](#forecast-controller-versus-current-tuned-policy) measures its effect on fleet cost and p95. The policy confidence intervals below use the original frozen forecast.
 
 ## Conditional pass rates across 36 test seeds
 
@@ -395,3 +395,30 @@ Each numerator counts seeds where tuned passes and input-only misses. Each denom
 | 60 min, all strengths | 180 | 40/111 (36.0%; 26.6%–47.1%) | $4.00 | $4.57 |
 
 At 2.00× the observed conditional pass rates were 9/19 for 45 minutes and 7/12 for 60 minutes. By 2.06× input-only missed all 36 seeds for each duration, and tuned passed on four and seven respectively. At 1.98× the conditional denominators were only nine and five seeds, which explains the wide intervals.
+
+## Forecast controller versus current tuned policy
+
+Run `python seed_sweep.py --forecast` to reproduce this comparison. The [deployment guide](docs/how-to.md#use-forecast-based-recommendations) shows how to request replica counts. The forecast controller feeds predicted next-slot input/output rates and their upcoming seasonal references to the existing pressure rule. The current tuned controller instead uses measured input/completed-output rates relative to the preceding slot. Both keep the 1.5× input and 2.5× output triggers, four waiting requests per extra worker, one warm reserve, the existing cap and identical startup, billing and routing rules.
+
+Forecast weights (1, 0, 1) were frozen from the prior validation experiment. At each boundary, the controller observes arrivals and completions in its own last five minutes. The output estimate uses completed response length and the arrival rate, which can diverge from measured throughput when requests queue. Missing length observations use a neutral ratio. Neither decisions nor training use future outputs in the replay.
+
+Both controllers run on the same 36 test seeds (101–136), four full windows per seed, and five output multipliers per duration. A pass means pooled end-to-end p95 ≤ 2 seconds for requests arriving during that seed's four spikes. Bills are means across seeds for all four complete windows. Recovered / lost counts paired disagreements; differences are forecast minus tuned. Brackets show pointwise 95% confidence intervals. Individual-strength pass rates use Wilson intervals; duration pass rates, paired pass-rate differences, and bill differences use 10,000 percentile bootstrap draws of whole seeds (seed 819), keeping both policies and all included strengths together. The five strengths have equal weight in each subtotal.
+
+| Spike | Tuned pass rate [CI] | Forecast pass rate [CI] | Difference, percentage points [CI] | Recovered / lost | Mean bills, tuned / forecast | Mean bill difference, dollars [CI] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 45 min, 1.98x | 80.6% [65.0%, 90.2%] | 80.6% [65.0%, 90.2%] | +0.0 [+0.0, +0.0] | 0 / 0 | $78.74 / $78.74 | +0.00 [+0.00, +0.00] |
+| 45 min, 2.00x | 72.2% [56.0%, 84.2%] | 72.2% [56.0%, 84.2%] | +0.0 [+0.0, +0.0] | 0 / 0 | $78.95 / $78.95 | +0.00 [+0.00, +0.00] |
+| 45 min, 2.02x | 50.0% [34.5%, 65.5%] | 50.0% [34.5%, 65.5%] | +0.0 [+0.0, +0.0] | 0 / 0 | $79.09 / $79.09 | +0.00 [+0.00, +0.00] |
+| 45 min, 2.04x | 13.9% [6.1%, 28.7%] | 13.9% [6.1%, 28.7%] | +0.0 [+0.0, +0.0] | 0 / 0 | $79.30 / $79.30 | +0.00 [+0.00, +0.00] |
+| 45 min, 2.06x | 11.1% [4.4%, 25.3%] | 11.1% [4.4%, 25.3%] | +0.0 [+0.0, +0.0] | 0 / 0 | $79.47 / $79.47 | +0.00 [+0.00, +0.00] |
+| 45 min, all | 45.6% [35.6%, 55.6%] | 45.6% [35.6%, 55.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $79.11 / $79.11 | +0.00 [+0.00, +0.00] |
+| 60 min, 1.98x | 88.9% [74.7%, 95.6%] | 88.9% [74.7%, 95.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $79.43 / $79.43 | +0.00 [+0.00, +0.00] |
+| 60 min, 2.00x | 86.1% [71.3%, 93.9%] | 86.1% [71.3%, 93.9%] | +0.0 [+0.0, +0.0] | 0 / 0 | $79.66 / $79.66 | +0.00 [+0.00, +0.00] |
+| 60 min, 2.02x | 66.7% [50.3%, 79.8%] | 66.7% [50.3%, 79.8%] | +0.0 [+0.0, +0.0] | 0 / 0 | $79.78 / $79.78 | +0.00 [+0.00, +0.00] |
+| 60 min, 2.04x | 41.7% [27.1%, 57.8%] | 41.7% [27.1%, 57.8%] | +0.0 [+0.0, +0.0] | 0 / 0 | $79.99 / $79.99 | +0.00 [+0.00, +0.00] |
+| 60 min, 2.06x | 19.4% [9.8%, 35.0%] | 19.4% [9.8%, 35.0%] | +0.0 [+0.0, +0.0] | 0 / 0 | $80.14 / $80.14 | +0.00 [+0.00, +0.00] |
+| 60 min, all | 60.6% [50.6%, 70.0%] | 60.6% [50.6%, 70.0%] | +0.0 [+0.0, +0.0] | 0 / 0 | $79.80 / $79.80 | +0.00 [+0.00, +0.00] |
+
+**Observed outcome.** Every one of the 360 paired comparisons had the same pass/fail outcome and the same unrounded bill for the two policies. Each passed 82/180 cases at 45 minutes and 109/180 at 60 minutes. The forecast recovered zero misses and lost zero passes. The earlier improvement in token-rate prediction did not buy a deadline pass or a cost reduction on this grid. The policies share a 2.5× output trigger and the same queue override; different rate estimates can yield the same integer worker target.
+
+All observed paired differences are zero, so a bootstrap of those differences also has zero width. For a finite-sample uncertainty check, treat a seed as a disagreement if any of its ten paired deadline outcomes differs. Zero of 36 seeds disagreed. The exact one-sided 95% upper bound on the probability of any such disagreement on a new independent seed from this generator is 8.0% (1 − 0.05^(1/36)).

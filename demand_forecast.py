@@ -5,7 +5,7 @@ from itertools import product
 from random import Random
 from statistics import mean
 
-from pressure_policy import Controller, fit_forecast, longer
+from pressure_policy import Controller, fit_forecast, longer, pressure_target
 from queue_replay_example import SLOT, make_day, replay
 from reactive_balancer import BASE, WINDOW, add_burst
 
@@ -17,6 +17,30 @@ def predict_rates(seasonal, arrival_ratio, prompt_ratio, response_ratio, weights
     prompt = 1 + prompt_weight * (prompt_ratio - 1)
     response = 1 + response_weight * (response_ratio - 1)
     return seasonal[0] * volume * prompt, seasonal[1] * volume * response
+
+
+def forecast_target(base, seasonal, arrival_ratio, prompt_ratio, response_ratio, waiting):
+    predicted_in, predicted_out = predict_rates(seasonal, arrival_ratio, prompt_ratio,
+                                                response_ratio, (1, 0, 1))
+    return pressure_target(base, predicted_in, seasonal[0], predicted_out, seasonal[1],
+                           waiting, output_trigger=2.5, queue_step=4)
+
+
+class ForecastController:
+    window = WINDOW
+
+    def __init__(self, forecast, request_rates):
+        self.forecast = forecast
+        self.request_rates = request_rates
+
+    def target_from_counts(self, slot, ingress, output, waiting, *, arrivals, completions):
+        ref_in, _, ref_length = self.forecast[slot - 1]
+        usual_rate = self.request_rates[slot - 1]
+        arrival_ratio = arrivals / self.window / usual_rate
+        prompt_ratio = ingress * self.window / arrivals / (ref_in / usual_rate) if arrivals else 1
+        response_ratio = output * self.window / completions / ref_length if completions else 1
+        return forecast_target(BASE[slot], self.forecast[slot], arrival_ratio, prompt_ratio,
+                               response_ratio, waiting)
 
 
 def observations(day, forecast, request_rates):

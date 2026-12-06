@@ -65,18 +65,22 @@ def replay(day, forecast, schedule, boundary=None):
         expected_output = forecast[slot][2]
         n, t = schedule[slot]
         if boundary is not None and slot:
-            completed_tokens = 0
+            completed_tokens = completed_count = 0
             window = boundary.window
             while completions and completions[0][0] < now:
                 end, tokens = heappop(completions)
                 if end >= now - window:
                     completed_tokens += tokens
+                    completed_count += 1
             while starts and starts[0] <= now:
                 heappop(starts)
-            ingress = sum(inp for offset, inp, _ in day[slot - 1]
-                          if offset >= SLOT - window)
-            n, t = boundary.target(slot, ingress / window, completed_tokens / window,
-                                   len(starts))
+            inputs = [inp for offset, inp, _ in day[slot - 1] if offset >= SLOT - window]
+            ingress = sum(inputs)
+            signals = (slot, ingress / window, completed_tokens / window, len(starts))
+            if hasattr(boundary, "target_from_counts"):
+                n, t = boundary.target_from_counts(*signals, arrivals=len(inputs), completions=completed_count)
+            else:
+                n, t = boundary.target(*signals)
         for kind, wanted in enumerate((n, t)):
             # Same scale-down rule for both routers: retire newest first.
             current = [w for w in workers if w.kind == kind]

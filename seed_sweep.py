@@ -10,10 +10,16 @@ from pressure_policy import Controller, evaluate, fit_forecast, longer
 from queue_replay_example import make_day
 
 
-def run_seed(seed, factors):
+def run_seed(seed, factors, compare_forecast=False):
     training_rng = Random(7)
-    forecast = fit_forecast([make_day(training_rng) for _ in range(7)])
+    training = [make_day(training_rng) for _ in range(7)]
+    forecast = fit_forecast(training)
     policies = [Controller(forecast, False), Controller(forecast, True, 2.5, 4)]
+    if compare_forecast:
+        from demand_forecast import ForecastController
+        from queue_replay_example import SLOT
+        request_rates = [mean(len(day[i]) for day in training) / SLOT for i in range(len(forecast))]
+        policies = [policies[1], ForecastController(forecast, request_rates)]
     test_rng = Random(seed)
     days = [make_day(test_rng) for _ in range(4)]
     starts = (1, 2, 3, 4)
@@ -24,7 +30,10 @@ def run_seed(seed, factors):
             factor = hundredths / 100
             traces = [longer(day, first, factor, slots) for day, first in zip(days, starts)]
             base, tuned = [evaluate(traces, forecast, policy, windows) for policy in policies]
-            rows.append((slots * 15, factor, base[1] > 2, tuned[1] <= 2, tuned[0] - base[0]))
+            if compare_forecast:
+                rows.append((slots * 15, factor, base[1] <= 2, tuned[1] <= 2, base[0], tuned[0]))
+            else:
+                rows.append((slots * 15, factor, base[1] > 2, tuned[1] <= 2, tuned[0] - base[0]))
     return rows
 
 
@@ -81,16 +90,21 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--confidence", action="store_true", help="36 seeds, five crossover strengths and 95% intervals")
+    modes.add_argument("--forecast", action="store_true", help="Compare forecast control with tuned on 36 seeds")
     modes.add_argument("--strong", action="store_true", help="Sweep stronger output spikes")
     args = parser.parse_args()
     strong = args.strong
     factors = (196, 198, 200, 202, 204, 206, 208, 210, 215, 220, 230, 250, 300) if strong else range(190, 196)
     seeds = range(101, 113)
-    if args.confidence:
+    if args.confidence or args.forecast:
         seeds = range(101, 137)
         factors = range(198, 207, 2)
     with ProcessPoolExecutor(max_workers=4) as pool:
-        batches = list(pool.map(partial(run_seed, factors=factors), seeds))
+        batches = list(pool.map(partial(run_seed, factors=factors, compare_forecast=args.forecast), seeds))
+    if args.forecast:
+        from forecast_comparison import report_forecast
+        report_forecast(batches, factors)
+        raise SystemExit(0)
     if args.confidence:
         report_intervals(batches, factors)
         raise SystemExit(0)

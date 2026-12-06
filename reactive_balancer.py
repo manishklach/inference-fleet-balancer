@@ -98,7 +98,27 @@ if __name__ == "__main__":
     recommend.add_argument("--queue-depth", type=int)
     recommend.add_argument("--output-trigger", type=float)
     recommend.add_argument("--queue-step", type=int, default=4)
+    forecast_cmd = commands.add_parser("forecast-recommend", help="Use forecast rates and queue pressure")
+    forecast_cmd.add_argument("--slot", required=True, type=int, choices=range(len(BASE)))
+    for name in ("seasonal-input", "seasonal-output", "arrival-ratio", "prompt-ratio", "response-ratio"):
+        forecast_cmd.add_argument("--" + name, required=True, type=float)
+    forecast_cmd.add_argument("--queue-depth", required=True, type=int)
     args = parser.parse_args()
+    if args.command == "forecast-recommend":
+        from demand_forecast import forecast_target
+        import json
+        seasonal = (args.seasonal_input, args.seasonal_output)
+        ratios = (args.arrival_ratio, args.prompt_ratio, args.response_ratio)
+        if any(not isfinite(x) or x <= 0 for x in seasonal):
+            parser.error("seasonal rates must be finite and positive")
+        if args.queue_depth < 0 or any(not isfinite(x) or x < 0 for x in ratios):
+            parser.error("ratios and queue depth must be finite and nonnegative")
+        if args.slot == 0:
+            n, t = BASE[0][0] + 1, BASE[0][1]
+        else:
+            n, t = forecast_target(BASE[args.slot], seasonal, *ratios, args.queue_depth)
+        print(json.dumps({"nvidia": n, "trainium": t}))
+        raise SystemExit(0)
     if args.command == "recommend":
         import json
         if not isfinite(args.threshold) or args.threshold <= 1:
