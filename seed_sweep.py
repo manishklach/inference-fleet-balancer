@@ -10,7 +10,7 @@ from pressure_policy import Controller, evaluate, fit_forecast, longer
 from queue_replay_example import make_day
 
 
-def run_seed(seed, factors, compare_forecast=False):
+def run_seed(seed, factors, compare_forecast=False, thresholds=(1.5, 2.5, 4), catalog=None):
     training_rng = Random(7)
     training = [make_day(training_rng) for _ in range(7)]
     forecast = fit_forecast(training)
@@ -19,7 +19,12 @@ def run_seed(seed, factors, compare_forecast=False):
         from demand_forecast import ForecastController
         from queue_replay_example import SLOT
         request_rates = [mean(len(day[i]) for day in training) / SLOT for i in range(len(forecast))]
-        policies = [policies[1], ForecastController(forecast, request_rates)]
+        policies = [policies[1], ForecastController(forecast, request_rates, thresholds)]
+    if catalog is not None:
+        from accelerator_pool import AcceleratorPool, PoolController, TunedPoolController
+        pool = AcceleratorPool(catalog)
+        factories = (partial(TunedPoolController, forecast, pool),
+                     partial(PoolController, forecast, request_rates, thresholds, pool))
     test_rng = Random(seed)
     days = [make_day(test_rng) for _ in range(4)]
     starts = (1, 2, 3, 4)
@@ -29,7 +34,11 @@ def run_seed(seed, factors, compare_forecast=False):
         for hundredths in factors:
             factor = hundredths / 100
             traces = [longer(day, first, factor, slots) for day, first in zip(days, starts)]
-            base, tuned = [evaluate(traces, forecast, policy, windows) for policy in policies]
+            if catalog is None:
+                base, tuned = [evaluate(traces, forecast, policy, windows) for policy in policies]
+            else:
+                base, tuned = [evaluate(traces, forecast, None, windows, pool=pool, controller_factory=f)
+                               for f in factories]
             if compare_forecast:
                 rows.append((slots * 15, factor, base[1] <= 2, tuned[1] <= 2, base[0], tuned[0]))
             else:

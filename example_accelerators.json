@@ -1,0 +1,7 @@
+{
+  "nvidia":   {"prefill": 6000, "decode": 1000, "hourly": 3.00, "startup": 120, "limit": 5},
+  "trainium": {"prefill": 9000, "decode": 400,  "hourly": 2.00, "startup": 240, "limit": 4},
+  "amd":      {"prefill": 6500, "decode": 850,  "hourly": 2.65, "startup": 150, "limit": 3},
+  "tpu":      {"prefill": 8200, "decode": 650,  "hourly": 2.40, "startup": 180, "limit": 3},
+  "positron": {"prefill": 5000, "decode": 1150, "hourly": 2.85, "startup": 160, "limit": 2}
+}

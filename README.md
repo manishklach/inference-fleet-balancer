@@ -1,6 +1,6 @@
 # Inference Fleet Balancer
 
-Choose Nvidia and Trainium counts for each 15-minute slot under a 2-second end-to-end p95 target. The balancer uses historical request replay to price and validate schedules before applying them to held-out traffic.
+Choose accelerator counts for each 15-minute slot and measure them against a 2-second end-to-end p95 target. The configurable catalog supports Nvidia, AWS Trainium, AMD, Google TPU, Positron, and additional named ASIC profiles. The original Nvidia/Trainium experiments remain reproducible. The balancer uses historical request replay to price and validate schedules before applying them to held-out traffic.
 
 [Read the illustrated guide](docs/balancer-guide.md) for the selection diagram, a worked routing example, a startup timeline, and a breakdown of the advantages and disadvantages.
 
@@ -9,6 +9,14 @@ Choose Nvidia and Trainium counts for each 15-minute slot under a 2-second end-t
 For the traffic-responsive controller, see [how to run and deploy it](docs/how-to.md) and the [spike backtest](#reacting-to-unexpected-traffic).
 
 With Python 3.11, run `python queue_replay_example.py`. No accounts, hardware, packages, or input files are required. The script prints instance counts for each slot as (Nvidia, Trainium), then the validation and held-out metrics. All dollar amounts and hardware rates are illustrative.
+
+## Multi-accelerator fleet
+
+The [example catalog](example_accelerators.json) includes five simulated accelerator profiles. Add another ASIC by adding a named JSON entry. Each profile defines prefill and decode tokens/s, price per instance-hour, startup seconds and a maximum instance count. Use only pools that can serve your model. The example parameters are synthetic and make no claim about vendor performance, availability or price.
+
+The allocator converts each quarter-hour capacity target to throughput for the controller's token mix. It enumerates count combinations within catalog limits and chooses the cheapest hourly mix that covers the target. Given current workers, it retains previously provisioned throughput up to the new requirement so swapping pools does not discard warm capacity prematurely. Estimated service capacity is additive across workers; aggregate throughput alone cannot guarantee tail latency. Replay uses each chip's own startup, routing service time, drain and price to measure the actual outcome. This exhaustive allocator is intended for small catalogs and replica limits.
+
+Run `python accelerator_pool.py --thresholds 1.5 1.9 4` for one window, or follow the [catalog recommendation example](docs/how-to.md#configure-accelerator-pools). The [validation and 36-seed results](#validation-tuned-forecast-controller) compare the policies on both hardware configurations.
 
 ## Reproduced results
 
@@ -422,3 +430,51 @@ Both controllers run on the same 36 test seeds (101–136), four full windows pe
 **Observed outcome.** Every one of the 360 paired comparisons had the same pass/fail outcome and the same unrounded bill for the two policies. Each passed 82/180 cases at 45 minutes and 109/180 at 60 minutes. The forecast recovered zero misses and lost zero passes. The earlier improvement in token-rate prediction did not buy a deadline pass or a cost reduction on this grid. The policies share a 2.5× output trigger and the same queue override; different rate estimates can yield the same integer worker target.
 
 All observed paired differences are zero, so a bootstrap of those differences also has zero width. For a finite-sample uncertainty check, treat a seed as a disagreement if any of its ten paired deadline outcomes differs. Zero of 36 seeds disagreed. The exact one-sided 95% upper bound on the probability of any such disagreement on a new independent seed from this generator is 8.0% (1 − 0.05^(1/36)).
+
+## Validation-tuned forecast controller
+
+Run `python tune_forecast.py` to select thresholds on seed-7 validation days 8–9 and then replay seeds 101–136. The forecast weights remain (1, 0, 1). The 12 candidates combine input triggers of 1.3× or 1.5×, output triggers of 1.5×, 1.9× or 2.5×, and queue steps of 2 or 4. Validation covers ordinary traffic, a 1.5× arrival burst, and six output-spike scenarios (1.98×, 2.02× or 2.06× for 45 or 60 minutes). Each scenario pools the two validation windows. Ordinary and volume tests score all arrivals; output tests score only spike arrivals. Rank candidates by number of scenarios passing p95 ≤ 2 s, then total bill, worst p95 and numeric thresholds.
+
+The selected thresholds were **1.5× input, 1.9× output and four waiting requests per extra worker**. This candidate passed 8/8 validation scenarios for $367.70 total, with worst p95 of 1.636 s. The original forecast thresholds (1.5×, 2.5×, 4) passed 6/8 for $318.20. The existing recommendation defaults remain available; explicitly select the new thresholds to deploy that policy.
+
+### Held-out Nvidia and Trainium comparison
+
+The comparator is the published measured-rate policy (1.5× input, 2.5× output, queue step 4). Each duration comprises 36 seeds and five strengths, 1.98×–2.06× in 0.02× steps. For each seed and strength, only arrivals during its four spikes enter p95; the bill covers all four complete windows. Intervals are pointwise 95%. Each strength's two pass rates use Wilson score intervals. Duration-level rates, paired pass-rate differences and paired bill differences use 10,000 bootstrap resamples of entire seeds, keeping both policies and strengths together. Recovered/lost counts are paired deadline disagreements. Differences are forecast minus current.
+
+| Spike | Current pass rate [CI] | Forecast pass rate [CI] | Difference, pp [CI] | Recovered / lost | Mean bills, current / forecast | Bill difference, dollars [CI] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 45 min, 1.98x | 80.6% [65.0%, 90.2%] | 100.0% [90.4%, 100.0%] | +19.4 [+8.3, +33.3] | 7 / 0 | $78.74 / $92.01 | +13.27 [+12.46, +14.02] |
+| 45 min, 2.00x | 72.2% [56.0%, 84.2%] | 100.0% [90.4%, 100.0%] | +27.8 [+13.9, +41.7] | 10 / 0 | $78.95 / $92.93 | +13.98 [+13.31, +14.60] |
+| 45 min, 2.02x | 50.0% [34.5%, 65.5%] | 100.0% [90.4%, 100.0%] | +50.0 [+33.3, +66.7] | 18 / 0 | $79.09 / $93.28 | +14.19 [+13.56, +14.77] |
+| 45 min, 2.04x | 13.9% [6.1%, 28.7%] | 100.0% [90.4%, 100.0%] | +86.1 [+75.0, +97.2] | 31 / 0 | $79.30 / $93.68 | +14.37 [+13.87, +14.87] |
+| 45 min, 2.06x | 11.1% [4.4%, 25.3%] | 100.0% [90.4%, 100.0%] | +88.9 [+77.8, +97.2] | 32 / 0 | $79.47 / $93.91 | +14.44 [+13.83, +14.96] |
+| 45 min, all | 45.6% [35.6%, 55.6%] | 100.0% [100.0%, 100.0%] | +54.4 [+44.4, +64.4] | 98 / 0 | $79.11 / $93.16 | +14.05 [+13.49, +14.58] |
+| 60 min, 1.98x | 88.9% [74.7%, 95.6%] | 100.0% [90.4%, 100.0%] | +11.1 [+2.8, +22.2] | 4 / 0 | $79.43 / $96.05 | +16.62 [+15.77, +17.44] |
+| 60 min, 2.00x | 86.1% [71.3%, 93.9%] | 100.0% [90.4%, 100.0%] | +13.9 [+2.8, +25.0] | 5 / 0 | $79.66 / $97.16 | +17.50 [+16.71, +18.25] |
+| 60 min, 2.02x | 66.7% [50.3%, 79.8%] | 100.0% [90.4%, 100.0%] | +33.3 [+19.4, +50.0] | 12 / 0 | $79.78 / $97.59 | +17.81 [+17.04, +18.54] |
+| 60 min, 2.04x | 41.7% [27.1%, 57.8%] | 100.0% [90.4%, 100.0%] | +58.3 [+41.7, +75.0] | 21 / 0 | $79.99 / $98.11 | +18.12 [+17.54, +18.71] |
+| 60 min, 2.06x | 19.4% [9.8%, 35.0%] | 100.0% [90.4%, 100.0%] | +80.6 [+66.7, +91.7] | 29 / 0 | $80.14 / $98.39 | +18.25 [+17.58, +18.87] |
+| 60 min, all | 60.6% [50.6%, 70.0%] | 100.0% [100.0%, 100.0%] | +39.4 [+30.0, +49.4] | 71 / 0 | $79.80 / $97.46 | +17.66 [+17.00, +18.29] |
+
+The validation-selected controller passed all five strengths for all 36 seeds. Relative to current it recovered 98 misses at 45 minutes and 71 at 60 minutes. Because every forecast seed passed, its duration bootstrap interval collapses to 100%. A two-sided exact 95% binomial interval for a seed passing **all five** strengths is 90.3%–100% (36/36), a more informative uncertainty check. Each cost premium applies across four two-hour windows. The two policies differ in both the forecast signal and the selected trigger; this experiment does not isolate the contribution of either change.
+
+### Held-out five-accelerator comparison
+
+Run `python tune_forecast.py --catalog example_accelerators.json`. This second comparison transfers the same validation-selected thresholds and evaluates the same 36 paired seeds, with **Nvidia, AMD, Trainium, TPU and Positron** available to both policies. Each policy supplies its own token mix and capacity target to the same cost allocator, uses its own queues and completion telemetry, and starts each window fresh. It is a test of policy transfer to an illustrative catalog. No vendor runtime or cloud account is needed. The statistics and units match the preceding table.
+
+| Spike | Current pass rate [CI] | Forecast pass rate [CI] | Difference, pp [CI] | Recovered / lost | Mean bills, current / forecast | Bill difference, dollars [CI] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 45 min, 1.98x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $84.97 / $98.36 | +13.39 [+12.47, +14.27] |
+| 45 min, 2.00x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $85.04 / $99.35 | +14.32 [+13.61, +14.96] |
+| 45 min, 2.02x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $85.30 / $99.82 | +14.52 [+13.99, +15.01] |
+| 45 min, 2.04x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $85.37 / $100.08 | +14.70 [+14.27, +15.11] |
+| 45 min, 2.06x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $85.41 / $100.37 | +14.95 [+14.52, +15.38] |
+| 45 min, all | 0.0% [0.0%, 0.0%] | 0.0% [0.0%, 0.0%] | +0.0 [+0.0, +0.0] | 0 / 0 | $85.22 / $99.59 | +14.38 [+13.87, +14.87] |
+| 60 min, 1.98x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $86.50 / $102.79 | +16.29 [+15.27, +17.24] |
+| 60 min, 2.00x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $86.68 / $104.15 | +17.47 [+16.58, +18.27] |
+| 60 min, 2.02x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $86.93 / $104.71 | +17.78 [+17.02, +18.46] |
+| 60 min, 2.04x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $86.92 / $105.20 | +18.27 [+17.65, +18.83] |
+| 60 min, 2.06x | 0.0% [0.0%, 9.6%] | 0.0% [0.0%, 9.6%] | +0.0 [+0.0, +0.0] | 0 / 0 | $87.02 / $105.58 | +18.55 [+18.07, +19.01] |
+| 60 min, all | 0.0% [0.0%, 0.0%] | 0.0% [0.0%, 0.0%] | +0.0 [+0.0, +0.0] | 0 / 0 | $86.81 / $104.49 | +17.67 [+17.02, +18.26] |
+
+Both five-pool policies missed the spike-arrival target in every seed/strength pair. The forecast policy spent an additional $14.38 for 45-minute spikes and $17.67 for 60-minute spikes without recovering a deadline pass. Across 36 seeds, a two-sided exact 95% interval for a seed achieving any pass across the tested scenarios is 0%–9.7%. This is a transfer result for synthetic profiles and a throughput-based allocator, not a hardware benchmark. For example, in the first seed-101 window at 1.98× for 45 minutes, the forecast policy starts with three Trainium workers and uses AMD, TPU and Positron later in the window; its spike-arrival p95 is 2.373 s. The allocator prices aggregate throughput, while the deadline is measured per request and includes queue time.

@@ -40,3 +40,15 @@ python reactive_balancer.py forecast-recommend --slot 4 --seasonal-input 6000 --
 ```
 
 This example emits six Nvidia and one Trainium as desired totals. The frozen weights are (1, 0, 1) for arrival rate, prompt size, and completed response size. The first slot uses base plus reserve. The same decision function serves the recommendation CLI and the paired forecast backtest. The existing recommendation command still uses its original control rule.
+
+## Configure accelerator pools
+
+Create a copy of the [example catalog](../example_accelerators.json) for your model. Each key names a pool. Fill in measured prefill and decode throughput in tokens/s, hourly rental price, startup time in seconds, and the maximum eligible replicas. A limit of zero disables a type. Additional ASICs use the same schema. Benchmark the same model, precision, serving runtime and workload on each pool. These profiles power simulated routing, billing and target selection; production provisioning requires a pool adapter and a compatible compiled model for each platform.
+
+For example, request validation-selected forecast settings and named totals with:
+
+```sh
+python reactive_balancer.py forecast-recommend --slot 4 --seasonal-input 6000 --seasonal-output 800 --arrival-ratio 1 --prompt-ratio 1 --response-ratio 2.6 --queue-depth 0 --input-trigger 1.5 --output-trigger 1.9 --queue-step 4 --catalog example_accelerators.json
+```
+
+For a running fleet, also pass `--current-workers` with a JSON object of ready counts, for example `'{"nvidia":2,"trainium":1,"amd":0,"tpu":0,"positron":0}'` in a POSIX shell. Current counts constrain capacity retirement. Without current counts the CLI chooses a fresh mix. If no feasible mix fits the limits the command reports an error; retain the last healthy deployment until capacity is available. Route only to ready replicas, track starts separately in your provider adapter, and drain retiring workers. The sample catalog uses startup times shorter than the decision interval; calibrate partial readiness explicitly for pools that span multiple intervals.

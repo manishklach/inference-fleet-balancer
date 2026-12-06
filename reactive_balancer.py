@@ -102,10 +102,15 @@ if __name__ == "__main__":
     forecast_cmd.add_argument("--slot", required=True, type=int, choices=range(len(BASE)))
     for name in ("seasonal-input", "seasonal-output", "arrival-ratio", "prompt-ratio", "response-ratio"):
         forecast_cmd.add_argument("--" + name, required=True, type=float)
+    forecast_cmd.add_argument("--catalog", help="Allocate named workers from this accelerator JSON catalog")
+    forecast_cmd.add_argument("--current-workers", help="JSON object of ready counts by accelerator name")
+    forecast_cmd.add_argument("--input-trigger", type=float, default=1.5)
+    forecast_cmd.add_argument("--output-trigger", type=float, default=2.5)
+    forecast_cmd.add_argument("--queue-step", type=int, default=4)
     forecast_cmd.add_argument("--queue-depth", required=True, type=int)
     args = parser.parse_args()
     if args.command == "forecast-recommend":
-        from demand_forecast import forecast_target
+        from demand_forecast import forecast_target, predict_rates
         import json
         seasonal = (args.seasonal_input, args.seasonal_output)
         ratios = (args.arrival_ratio, args.prompt_ratio, args.response_ratio)
@@ -113,11 +118,33 @@ if __name__ == "__main__":
             parser.error("seasonal rates must be finite and positive")
         if args.queue_depth < 0 or any(not isfinite(x) or x < 0 for x in ratios):
             parser.error("ratios and queue depth must be finite and nonnegative")
+        settings = (args.input_trigger, args.output_trigger, args.queue_step)
+        if not all(isfinite(x) and x > 1 for x in settings[:2]) or settings[2] < 1:
+            parser.error("rate triggers must exceed one and queue step must be positive")
         if args.slot == 0:
             n, t = BASE[0][0] + 1, BASE[0][1]
         else:
-            n, t = forecast_target(BASE[args.slot], seasonal, *ratios, args.queue_depth)
-        print(json.dumps({"nvidia": n, "trainium": t}))
+            n, t = forecast_target(BASE[args.slot], seasonal, *ratios, args.queue_depth, settings)
+        desired = {"nvidia": n, "trainium": t}
+        if args.current_workers and not args.catalog:
+            parser.error("--current-workers requires --catalog")
+        if args.catalog:
+            from accelerator_pool import AcceleratorPool
+            from pathlib import Path
+            try:
+                pool = AcceleratorPool(json.loads(Path(args.catalog).read_text(encoding="utf-8-sig")))
+                rates = predict_rates(seasonal, *ratios, (1, 0, 1)) if args.slot else seasonal
+                current = None
+                if args.current_workers:
+                    state = json.loads(args.current_workers)
+                    if not isinstance(state, dict) or set(state) - set(pool.names):
+                        raise ValueError("Current workers must be a mapping of catalog names to counts")
+                    current = tuple(state.get(name, 0) for name in pool.names)
+                counts = pool.allocate((n, t), rates if any(rates) else seasonal, current)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                parser.error(str(exc))
+            desired = dict(zip(pool.names, counts))
+        print(json.dumps(desired))
         raise SystemExit(0)
     if args.command == "recommend":
         import json

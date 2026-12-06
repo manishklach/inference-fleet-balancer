@@ -42,8 +42,8 @@ class Worker:
             self.head_start, duration = self.pending.popleft()
             self.predicted_work -= duration
 
-    def estimate(self, now):
-        ready = self.launch + CHIPS[self.kind][3]
+    def estimate(self, now, chips=CHIPS):
+        ready = self.launch + chips[self.kind][3]
         if not self.pending:
             return max(now, ready)
         head_duration = self.pending[0][1]
@@ -51,19 +51,19 @@ class Worker:
         return max(now, ready) + self.predicted_work - min(elapsed, head_duration)
 
 
-def replay(day, forecast, schedule, boundary=None):
+def replay(day, forecast, schedule, boundary=None, chips=CHIPS):
     workers, latency = [], []
     cost = 0
 
     completions, starts = [], []
 
     def bill(w, end):
-        return CHIPS[w.kind][2] * (max(end, w.actual_free) - w.launch) / 3600
+        return chips[w.kind][2] * (max(end, w.actual_free) - w.launch) / 3600
 
     for slot, requests in enumerate(day):
         now = slot * SLOT
         expected_output = forecast[slot][2]
-        n, t = schedule[slot]
+        targets = schedule[slot]
         if boundary is not None and slot:
             completed_tokens = completed_count = 0
             window = boundary.window
@@ -77,41 +77,50 @@ def replay(day, forecast, schedule, boundary=None):
             inputs = [inp for offset, inp, _ in day[slot - 1] if offset >= SLOT - window]
             ingress = sum(inputs)
             signals = (slot, ingress / window, completed_tokens / window, len(starts))
+            if hasattr(boundary, "observe_ready"):
+                ready = [0] * len(chips)
+                for worker in workers:
+                    if worker.launch + chips[worker.kind][3] <= now:
+                        ready[worker.kind] += 1
+                boundary.observe_ready(ready)
             if hasattr(boundary, "target_from_counts"):
-                n, t = boundary.target_from_counts(*signals, arrivals=len(inputs), completions=completed_count)
+                targets = boundary.target_from_counts(*signals, arrivals=len(inputs), completions=completed_count)
             else:
-                n, t = boundary.target(*signals)
-        for kind, wanted in enumerate((n, t)):
+                targets = boundary.target(*signals)
+        if (len(targets) != len(chips) or not any(targets)
+                or any(type(n) is not int or n < 0 for n in targets)):
+            raise ValueError('Supply one nonnegative integer count per chip and at least one worker')
+        for kind, wanted in enumerate(targets):
             # Same scale-down rule for both routers: retire newest first.
             current = [w for w in workers if w.kind == kind]
             for w in current[wanted:]:
                 workers.remove(w)
                 cost += bill(w, now)
             for _ in range(wanted - len(current)):
-                launch = -CHIPS[kind][3] if slot == 0 else now
-                workers.append(Worker(kind, launch, launch + CHIPS[kind][3]))
+                launch = -chips[kind][3] if slot == 0 else now
+                workers.append(Worker(kind, launch, launch + chips[kind][3]))
 
         for offset, inp, actual_out in requests:
             arrival = now + offset
-            predicted = [inp / p + expected_output / d for p, d, _, _ in CHIPS]
+            predicted = [inp / p + expected_output / d for p, d, _, _ in chips]
             for w in workers:
                 w.observe(arrival)
 
             def finish_score(w):
-                start = w.estimate(arrival)
+                start = w.estimate(arrival, chips)
                 return start + predicted[w.kind]
 
             w = min(workers, key=finish_score)
             # Only the simulator uses actual output after dispatch.
             start = max(arrival, w.actual_free)
-            p, d, _, _ = CHIPS[w.kind]
+            p, d, _, _ = chips[w.kind]
             w.actual_free = start + inp / p + actual_out / d
             if boundary is not None:
                 heappush(completions, (w.actual_free, actual_out))
                 if start > arrival:
                     heappush(starts, start)
             if not w.pending:
-                w.head_start = max(arrival, w.launch + CHIPS[w.kind][3])
+                w.head_start = max(arrival, w.launch + chips[w.kind][3])
                 w.predicted_work = 0
             w.pending.append((w.actual_free, predicted[w.kind]))
             w.predicted_work += predicted[w.kind]

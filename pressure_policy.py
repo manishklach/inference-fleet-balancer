@@ -92,11 +92,16 @@ def backtest():
                   "PASS" if p95 <= 2 else "MISS")
 
 
-def evaluate(traces, forecast, policy, arrival_slots=None):
+def evaluate(traces, forecast, policy, arrival_slots=None, *, pool=None, controller_factory=None):
     cost, times = 0, []
     schedule = [(n + 1, t) for n, t in BASE]
+    if pool is not None:
+        schedule = [pool.allocate(counts, slot[:2]) for counts, slot in zip(schedule, forecast)]
     for index, day in enumerate(traces):
-        bill, latency = replay(day, forecast, schedule, policy)
+        if pool is None:
+            bill, latency = replay(day, forecast, schedule, policy)
+        else:
+            bill, latency = replay(day, forecast, schedule, controller_factory(), chips=pool.chips)
         cost += bill
         if arrival_slots is not None:
             # Replay records one end-to-end latency per arrival, in arrival order.

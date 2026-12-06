@@ -19,28 +19,39 @@ def predict_rates(seasonal, arrival_ratio, prompt_ratio, response_ratio, weights
     return seasonal[0] * volume * prompt, seasonal[1] * volume * response
 
 
-def forecast_target(base, seasonal, arrival_ratio, prompt_ratio, response_ratio, waiting):
+def forecast_target(base, seasonal, arrival_ratio, prompt_ratio, response_ratio, waiting,
+                    thresholds=(1.5, 2.5, 4)):
     predicted_in, predicted_out = predict_rates(seasonal, arrival_ratio, prompt_ratio,
                                                 response_ratio, (1, 0, 1))
+    return target_for_rates(base, seasonal, (predicted_in, predicted_out), waiting, thresholds)
+
+
+def target_for_rates(base, seasonal, predicted, waiting, thresholds):
+    predicted_in, predicted_out = predicted
     return pressure_target(base, predicted_in, seasonal[0], predicted_out, seasonal[1],
-                           waiting, output_trigger=2.5, queue_step=4)
+                           waiting, threshold=thresholds[0], output_trigger=thresholds[1], queue_step=thresholds[2])
 
 
 class ForecastController:
     window = WINDOW
 
-    def __init__(self, forecast, request_rates):
+    def __init__(self, forecast, request_rates, thresholds=(1.5, 2.5, 4)):
         self.forecast = forecast
         self.request_rates = request_rates
+        self.thresholds = thresholds
 
     def target_from_counts(self, slot, ingress, output, waiting, *, arrivals, completions):
+        return self.decision(slot, ingress, output, waiting, arrivals, completions)[0]
+
+    def decision(self, slot, ingress, output, waiting, arrivals, completions):
         ref_in, _, ref_length = self.forecast[slot - 1]
         usual_rate = self.request_rates[slot - 1]
         arrival_ratio = arrivals / self.window / usual_rate
         prompt_ratio = ingress * self.window / arrivals / (ref_in / usual_rate) if arrivals else 1
         response_ratio = output * self.window / completions / ref_length if completions else 1
-        return forecast_target(BASE[slot], self.forecast[slot], arrival_ratio, prompt_ratio,
-                               response_ratio, waiting)
+        seasonal = self.forecast[slot]
+        rates = predict_rates(seasonal, arrival_ratio, prompt_ratio, response_ratio, (1, 0, 1))
+        return target_for_rates(BASE[slot], seasonal, rates, waiting, self.thresholds), rates
 
 
 def observations(day, forecast, request_rates):
