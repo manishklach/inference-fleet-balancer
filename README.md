@@ -618,3 +618,32 @@ A seed passes if the nearest-rank end-to-end p95 of arrivals during its four spi
 | Both | $119.00 [$118.47, $119.53] | −$14.63 [−$15.10, −$14.14] | 20.9% | 5.146 / 1.689 | 0/36 [0%, 9.6%] | 34/36 [81.9%, 98.5%] |
 
 Routing alone delivered the highest reuse and lowest mean spike p95, at essentially the baseline bill. Combining the features saved 10.9% versus baseline but increased mean spike p95 by 2.186 s and lost two whole-window passes. These traces support a real cost tradeoff; none of the four configurations demonstrated a two-second spike p95 pass. Differences use unrounded paired bills. The zero observed spike pass rates leave uncertainty about future seeds, as the intervals indicate.
+
+## Why cache-aware planning raised spike latency, and a margin test
+
+Run `python tune_cache_margin.py`. The experiment keeps the multi-turn generator, five-chip catalog, 65,536-token local caches, cache-aware router, forecast weights, and scaling thresholds from the four-arm experiment. The target is unrounded end-to-end p95 ≤ 2 s among arrivals during a 45-minute, 2.06× output spike. Each seed pools arrivals from four spikes at different onset times. The bill includes all four full two-hour windows.
+
+**Diagnostic design.** Replay the original 36 seeds (501–536) with 1% margin in three configurations: routing only, both cache features, and both features with the allocator's cache capacity credit disabled. The third run still forecasts uncached input and uses it for the input-pressure trigger. It removes only the increase in each worker's calibrated requests/s attributed to estimated prefill savings. All three use the same physical prefix cache and dispatch algorithm, with their own resulting assignments and queues. The replay records time waiting and time in service separately.
+
+**What reproduced the regression.** The combined policy multiplied each pool's estimated safe request rate by the modeled speedup from skipping cached prefill. This lets a cheaper fleet satisfy the planner's capacity test. With that credit enabled, mean seed spike p95 was 5.146 s and the mean bill was $119.00. Disabling only the credit, while retaining the uncached-token forecast and the cache-aware router, reproduced the routing-only result: 2.762 s and $133.64. This identifies the capacity conversion as the effective change in this simulation. It does not establish that the uncached-token predictor itself was biased.
+
+| Spike arrival phase | Mean wait, routing only | Mean wait, both | Late requests, routing only / both |
+| --- | ---: | ---: | ---: |
+| First 15 minutes | 0.277 s | 0.501 s | 54,222 / 97,599 |
+| Minutes 15–30 | 2.260 s | 3.196 s | 123,829 / 142,650 |
+| Minutes 30–45 | 0.061 s | 0.065 s | 6,932 / 6,510 |
+
+During minutes 15–30 mean service time stayed near 0.43 s in both arms while the wait increased by 0.936 s. Across all phases, 91.8% of late requests under the combined policy had service time at or below 2 s: queueing pushed them over. These are request-level phase means and counts, not components that can be added to reconstruct a percentile. The credit estimates mean service-time savings from observed cache reuse; those savings did not sustain the assumed tail-latency capacity during this spike.
+
+**Selection design.** On 12 disjoint validation seeds (601–612), test margins of 1, 5, 10, 15, 20, 25, 30, 40, 50, 65, 80, and 100 percent for the combined policy. Select among margins deployable on all seeds, first maximizing the number of seeds meeting the spike deadline, then minimizing mean full-window cost. Freeze that single setting before scoring seeds 701–736. The routing-only comparator retains the original 1% margin. This tests the effect of the combined policy and its chosen headroom against that operational baseline.
+
+All validation margins from 1% through 15% were feasible on 12/12 seeds. At 1% and 5% none passed; at 10% one passed; **15% passed all 12** (worst spike p95 1.961 s, mean bill $130.09). At 20% and 25%, only 10 and 9 seeds respectively had feasible targets throughout, although each feasible seed passed. At 30% and above all candidates encountered capacity limits. No validation deadline or catalog violation is counted as a successful seed.
+
+**Fresh-seed capacity handling.** A strict first replay encountered a catalog-limit error at the frozen 15% margin. To score actual latency and cost on every seed, the comparison below retains the last deployable desired counts at infeasible boundaries, then retries normal selection at the next boundary. This fallback was used to complete the evaluation after encountering the error; neither the margin nor the seed cohort changed. It applies to either arm, and we report passes achieved without invoking it separately.
+
+| Fresh-seed policy | Seeds passing [95% CI] | Mean seed spike p95 | Mean full bill [95% CI] | Seeds passing with no fallback |
+| --- | ---: | ---: | ---: | ---: |
+| Cache-aware routing only, 1% margin | 2/36 · 5.6% [1.5%, 18.1%] | 2.561 s | $133.84 [$132.97, $134.70] | 2/36 |
+| Cache-aware forecast + routing, selected 15% | 33/36 · 91.7% [78.2%, 97.1%] | 1.799 s | $130.22 [$129.60, $130.83] | 32/36 |
+
+The selected policy recovered 31 deadline passes and lost zero. Its paired pass-rate gain was **86.1 percentage points** (95% CI 75.0–97.2), with mean savings of **$3.62** per four-window comparison (95% CI $2.95–$4.32). Routing only held its target at one boundary on one seed. The selected policy held its target at two boundaries on two seeds. The proportions are seed-level Wilson intervals; bill means and paired differences use 10,000 percentile bootstrap draws of entire seeds. This didn't test whether a separately tuned margin for routing only could improve its tradeoff.
