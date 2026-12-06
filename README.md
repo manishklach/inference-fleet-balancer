@@ -2,6 +2,8 @@
 
 Choose Nvidia and Trainium counts for each 15-minute slot under a 2-second end-to-end p95 target. The balancer uses historical request replay to price and validate schedules before applying them to held-out traffic.
 
+[Read the illustrated guide](docs/balancer-guide.md) for the selection diagram, a worked routing example, a startup timeline, and a breakdown of the advantages and disadvantages.
+
 ## Run the example
 
 With Python 3.11, run `python queue_replay_example.py`. No accounts, hardware, packages, or input files are required. The script prints instance counts for each slot as (Nvidia, Trainium), then the validation and held-out metrics. All dollar amounts and hardware rates are illustrative.
@@ -18,6 +20,20 @@ Each split covers two synthetic two-hour operating windows. Each row reports the
 | 15-minute mixed | $25.70 / 1.665 s | $25.70 / 1.540 s | 96.80% |
 
 The 15-minute mixed fleet starts with one Nvidia, adds a second at minute 15, adds one Trainium at minute 30, and retires Trainium at minute 75. The 15-minute Nvidia-only fleet follows the same schedule with an Nvidia as the third worker. Both base/peak baselines start with two Nvidia. Delaying the second Nvidia saves $1.70 across the two windows, including avoided prewarming. Mixing chips saves another $1.50 versus the equally flexible Nvidia-only fleet. Compared with the previous mixed schedule, held-out p95 increases by 476 ms.
+
+### Held-out latency against the deadline
+
+Each block represents roughly 0.1 seconds. The right edge marks the 2-second target. The table above gives exact costs and percentiles.
+
+```text
+                         0 s                 2 s
+Base/peak Nvidia only    |#########           | 0.884 s
+Base/peak mixed          |###########         | 1.064 s
+15-minute Nvidia only    |##############      | 1.400 s
+15-minute mixed          |###############     | 1.540 s
+```
+
+**Advantage.** Flexible counts and chip selection deliver the lowest measured bill, $25.70. **Tradeoff.** The fraction of requests meeting the deadline falls to 96.80%, compared with 99.62% for the base/peak mixed schedule. The [design tradeoffs](docs/balancer-guide.md#advantages-and-disadvantages) explain where startup delays, batching, and pooled latency metrics can change this decision.
 
 ## Traffic and chronological split
 
