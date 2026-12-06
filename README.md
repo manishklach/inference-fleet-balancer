@@ -291,3 +291,29 @@ The tuned policy alone met the target in four of twelve cases. At 45 minutes, th
 | 60 | 1.93 | $75.80 / 2.017 | $79.55 / 1.953 | $3.75 | tuned only |
 | 60 | 1.94 | $75.80 / 2.040 | $79.55 / 1.975 | $3.75 | tuned only |
 | 60 | 1.95 | $75.80 / 2.082 | $79.55 / 2.020 | $3.75 | neither |
+
+## Spike-only crossover across random test seeds
+
+Run `python seed_sweep.py` for 12 fresh test seeds (101–112), six output multipliers from 1.90× through 1.95×, and both durations. Each seed generates four independent two-hour traffic windows. Within a seed all scenarios reuse those four windows, and both policies receive identical requests. The seed-7 training forecast, policy settings, reserve, and onset slots (minutes 15, 30, 45, and 60) are fixed. Only test traffic varies. The original seed-7 test results above are excluded.
+
+Each seed gets its own nearest-rank p95 pooled over requests arriving during its four spikes, including requests finishing after the spike. A tuned-only pass requires input-only p95 > 2 s and tuned p95 ≤ 2 s on the same seed and scenario. The conditional rate divides tuned-only passes by input-only misses. Each premium is the tuned bill minus the input-only bill across all four full windows, including startup and drain. The last column averages this premium only on tuned-only passes. Subtotals weight each multiplier equally; the 144 seed/scenario pairs share 12 independent test seeds, so they should not be read as 144 independent trials.
+
+| Spike | Seed/scenario pairs | Input-only misses | Tuned-only passes | Passes among misses | Mean premium, all pairs | Mean premium, tuned-only passes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 45 min, 1.90× | 12 | 0 | 0 | — | $1.94 | — |
+| 45 min, 1.91× | 12 | 0 | 0 | — | $2.00 | — |
+| 45 min, 1.92× | 12 | 0 | 0 | — | $2.00 | — |
+| 45 min, 1.93× | 12 | 0 | 0 | — | $2.13 | — |
+| 45 min, 1.94× | 12 | 0 | 0 | — | $2.06 | — |
+| 45 min, 1.95× | 12 | 0 | 0 | — | $2.31 | — |
+| 45 min subtotal | 72 | 0 | 0 | — | $2.07 | — |
+| 60 min, 1.90× | 12 | 0 | 0 | — | $2.50 | — |
+| 60 min, 1.91× | 12 | 0 | 0 | — | $2.62 | — |
+| 60 min, 1.92× | 12 | 0 | 0 | — | $2.69 | — |
+| 60 min, 1.93× | 12 | 0 | 0 | — | $2.81 | — |
+| 60 min, 1.94× | 12 | 0 | 0 | — | $2.75 | — |
+| 60 min, 1.95× | 12 | 0 | 0 | — | $3.00 | — |
+| 60 min subtotal | 72 | 0 | 0 | — | $2.73 | — |
+| All | 144 | 0 | 0 | — | $2.40 | — |
+
+Input-only passed in every new seed/scenario pair. The incremental pass count was zero, and the conditional pass rate is undefined because there were no input-only misses. The extra signals cost $2.40 more per four-window comparison on average. The tuned-only passes seen in the original seed-7 experiment did not recur on these 12 seeds; this sample cannot estimate how often tuning helps given an actual input-only miss.

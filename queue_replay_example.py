@@ -12,7 +12,7 @@ CHIPS = [(6000, 1000, 3.0, 120), (9000, 400, 2.0, 240)]  # Nvidia, Trainium
 rng = Random(7)
 
 
-def make_day():
+def make_day(rng=rng):
     day = []
     for slot in range(8):
         requests = []
