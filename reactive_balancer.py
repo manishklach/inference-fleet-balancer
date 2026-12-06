@@ -1,0 +1,108 @@
+"""Quarter-hour controller and paired backtest against the published schedule."""
+import argparse
+from math import ceil, isfinite
+from random import Random
+from statistics import mean
+
+from queue_replay_example import SLOT, make_day, replay
+
+BASE = [(1, 0), (2, 0), (2, 1), (2, 1), (2, 1), (2, 0), (2, 0), (2, 0)]
+WINDOW = 300
+
+
+def choose_target(base, recent_input_rate, usual_input_rate, threshold, reserve):
+    """Return desired total replica counts using ingress-side input tokens."""
+    n, t = base
+    if (not isfinite(usual_input_rate) or usual_input_rate <= 0
+            or not isfinite(recent_input_rate) or recent_input_rate < 0):
+        raise ValueError("Expected a positive reference rate and nonnegative recent rate")
+    ratio = recent_input_rate / usual_input_rate
+    extra = min(3, max(1, round(n * (ratio - 1)))) if ratio >= threshold else 0
+    return n + reserve + extra, t
+
+
+def targets(day, forecast, threshold, reserve):
+    """Build each decision from the preceding slot only."""
+    plan = [(BASE[0][0] + reserve, BASE[0][1])]
+    for slot in range(1, len(day)):
+        recent = sum(inp for offset, inp, _ in day[slot - 1]
+                     if offset >= SLOT - WINDOW) / WINDOW
+        plan.append(choose_target(BASE[slot], recent, forecast[slot - 1][0], threshold, reserve))
+    return plan
+
+
+def add_burst(day, first, factor, seed):
+    """Superpose independent synthetic arrivals for three consecutive slots."""
+    rng = Random(seed)
+    result = []
+    for i, jobs in enumerate(day):
+        extra = []
+        if first <= i < first + 3:
+            for _ in range(round(len(jobs) * (factor - 1))):
+                _, inp, out = rng.choice(jobs)
+                extra.append((rng.random() * SLOT, inp, out))
+        result.append(sorted(jobs + extra))
+    return result
+
+
+def evaluate(days, forecast, threshold=None, reserve=0):
+    runs = []
+    for day in days:
+        schedule = BASE if threshold is None else targets(day, forecast, threshold, reserve)
+        runs.append(replay(day, forecast, schedule))
+    times = sorted(x for _, durations in runs for x in durations)
+
+    return sum(cost for cost, _ in runs), times[ceil(.95 * len(times)) - 1], mean(x <= 2 for x in times)
+
+
+def backtest():
+    days = [make_day() for _ in range(11)]
+    forecast = []
+    for slot in range(len(BASE)):
+        jobs = [job for day in days[:7] for job in day[slot]]
+        forecast.append((sum(j[1] for j in jobs) / (7 * SLOT),
+                         sum(j[2] for j in jobs) / (7 * SLOT),
+                         mean(j[2] for j in jobs)))
+    validation = [add_burst(days[7], 2, 1.45, 41), add_burst(days[8], 3, 1.55, 42)]
+    held_out = [add_burst(days[9], 3, 1.50, 51), add_burst(days[10], 2, 1.60, 52)]
+    feasible = []
+    for reserve in (0, 1):
+        for threshold in (1.15, 1.3, 1.5, float("inf")):
+            cost, p95, on_time = evaluate(validation, forecast, threshold, reserve)
+            print(f"Validation reserve={reserve} trigger={threshold}: ${cost:.2f}, p95 {p95:.3f}s")
+            if p95 <= 2 and isfinite(threshold):
+                feasible.append((cost, p95, threshold, reserve))
+    if not feasible:
+        raise SystemExit("No reactive candidate met the validation target.")
+    _, _, threshold, reserve = min(feasible)
+    print("Selected threshold and reserve:", threshold, reserve)
+    for label, traces in [("Validation spike", validation), ("Held-out spike", held_out),
+                          ("Held-out ordinary", days[9:])]:
+        for policy, trigger in [("Frozen", None), ("Reserve only", float("inf")), ("Reactive", threshold)]:
+            cost, p95, on_time = evaluate(traces, forecast, trigger, reserve if trigger is not None else 0)
+            print(f"{label:18} {policy:8} ${cost:.2f}  {p95:.3f}s  {on_time:.2%}")
+
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command")
+    recommend = commands.add_parser("recommend", help="Emit desired totals for one boundary")
+    recommend.add_argument("--slot", required=True, type=int, choices=range(len(BASE)))
+    recommend.add_argument("--recent-rate", required=True, type=float, help="Input tokens/s")
+    recommend.add_argument("--reference-rate", required=True, type=float, help="Input tokens/s")
+    recommend.add_argument("--threshold", required=True, type=float)
+    recommend.add_argument("--reserve", required=True, type=int, choices=(0, 1))
+    args = parser.parse_args()
+    if args.command == "recommend":
+        import json
+        if not isfinite(args.threshold) or args.threshold <= 1:
+            parser.error("threshold must be finite and greater than one")
+        try:
+            n, t = choose_target(BASE[args.slot], args.recent_rate, args.reference_rate,
+                                 args.threshold, args.reserve)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps({"nvidia": n, "trainium": t}))
+    else:
+        backtest()

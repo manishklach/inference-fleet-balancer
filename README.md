@@ -6,6 +6,8 @@ Choose Nvidia and Trainium counts for each 15-minute slot under a 2-second end-t
 
 ## Run the example
 
+For the traffic-responsive controller, see [how to run and deploy it](docs/how-to.md) and the [spike backtest](#reacting-to-unexpected-traffic).
+
 With Python 3.11, run `python queue_replay_example.py`. No accounts, hardware, packages, or input files are required. The script prints instance counts for each slot as (Nvidia, Trainium), then the validation and held-out metrics. All dollar amounts and hardware rates are illustrative.
 
 ## Reproduced results
@@ -67,3 +69,22 @@ Each operating window starts with a fresh prewarmed base fleet. Billing starts a
 Two synthetic held-out windows establish a reproducible comparison under these assumptions. Real batch scheduling, memory limits, model compatibility, demand shifts, output streaming, and provider billing granularity can change the winning mix. End-to-end p95 can also hide short periods of poor service.
 
 For a workload-specific comparison, replace make_day with timestamp-ordered traffic grouped into slots (seconds since slot start, input tokens, realized output tokens). Keep realized output on the simulator side of dispatch. Calibrate service and startup against measurements for the actual model and batching configuration, then repeat the chronological validation and held-out comparison.
+
+## Reacting to unexpected traffic
+
+Run `python reactive_balancer.py`. At each 15-minute boundary the controller compares the last five minutes of arriving input tokens per second with the preceding slot's training average. Validation selected a 1.5× trigger and one warm Nvidia reserve. When triggered, it adds one to three temporary Nvidia workers to the upcoming mixed schedule plus reserve. It recomputes the total from scratch at the next boundary. The first slot starts with base plus reserve.
+
+| Trace and policy | Cost across two windows | Pooled p95 | Within 2 s |
+| --- | ---: | ---: | ---: |
+| Validation spikes · current schedule | $26.07 | 488.019 s | 29.46% |
+| Validation spikes · reserve only | $37.90 | 1.044 s | 99.55% |
+| Validation spikes · reactive | $40.15 | 0.962 s | 99.62% |
+| Held-out spikes · current schedule | $26.17 | 471.320 s | 23.13% |
+| Held-out spikes · reserve only | $37.90 | 1.310 s | 98.69% |
+| Held-out spikes · reactive | $40.90 | 0.911 s | 99.81% |
+| Held-out ordinary · current schedule | $25.70 | 1.540 s | 96.80% |
+| Held-out ordinary · reserve only / reactive | $37.90 | 0.609 s | 99.95% |
+
+The experiment retains the seed-7 traces, training forecast, published mixed baseline, and startup and billing rules. For each stress window, three consecutive slots receive additional arrivals sampled from their own request-size distribution. The two validation windows receive 45% and 55% extra arrivals, and the two held-out windows receive 50% and 60%. All policies see identical requests within a comparison. Validation compares six reactive settings (thresholds 1.15, 1.30 and 1.50 with zero or one reserve), selecting the cheapest that passes pooled p95 ≤ 2 seconds. None passed without a reserve. The reserve-only control disables the trigger.
+
+On held-out spikes, reserve alone meets the deadline. Reacting spends another $3.00 and cuts p95 by 399 ms. On ordinary traffic the trigger stays idle, but the reserve costs $12.20 more than the frozen schedule. The frozen schedule's long spike latencies include the accumulated queue. This stress test covers sustained volume increases; output-only spikes may leave the input signal unchanged, and a sudden burst may wait almost 15 minutes plus startup time for additional capacity.
