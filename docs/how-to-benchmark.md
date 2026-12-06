@@ -7,8 +7,8 @@ The study measures two different clocks. Each simulated request has an arrival t
 Use a C++17 compiler and CMake 3.19 or later. The study runs entirely in the executable. Python 3 is used below to launch independent timed processes and compare their outputs. From a Bash shell:
 
 ```bash
-git clone https://github.com/manishklach/inference-fleet-balancer.git
-cd inference-fleet-balancer
+git clone https://github.com/manishklach/inference-fleet-load-balancer.git
+cd inference-fleet-load-balancer
 git switch --detach 7b63cae
 cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release
 cmake --build build/release --config Release --parallel 4
@@ -47,8 +47,8 @@ PY
 4. **Retrieve the results while the instance is running.** On your workstation, set `HOST` to the instance DNS name and `KEY` to your SSH private-key path. Copy both files, then run the same Python verification block locally in the download directory. The first Sydney attempt terminated before console output could be retrieved. The published timings come from the second instance.
 
 ```bash
-scp -i "$KEY" "ec2-user@$HOST:inference-fleet-balancer/benchmark.json" .
-scp -i "$KEY" "ec2-user@$HOST:inference-fleet-balancer/serial.jsonl" .
+scp -i "$KEY" "ec2-user@$HOST:inference-fleet-load-balancer/benchmark.json" .
+scp -i "$KEY" "ec2-user@$HOST:inference-fleet-load-balancer/serial.jsonl" .
 ```
 
 5. Once both files verify locally, terminate your benchmark instance. With the AWS CLI configured for your account, set `INSTANCE_ID` to the ID from step 1 and run the commands below. Also clean up any security group or key pair you created specifically for the test. Both Sydney benchmark instances reached the terminated state.

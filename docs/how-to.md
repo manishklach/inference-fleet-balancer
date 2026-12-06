@@ -5,8 +5,8 @@ For the standalone C++ reserve study, including local builds, EC2 benchmarking a
 Clone the repository and run with Python 3.11. Both scripts use the standard library.
 
 ```sh
-git clone https://github.com/manishklach/inference-fleet-balancer.git
-cd inference-fleet-balancer
+git clone https://github.com/manishklach/inference-fleet-load-balancer.git
+cd inference-fleet-load-balancer
 python queue_replay_example.py
 python reactive_balancer.py
 ```

@@ -1,4 +1,4 @@
-# Inference Fleet Balancer
+# Inference Fleet Load Balancer
 
 A CPU-based simulator for choosing accelerator counts every 15 minutes and routing each inference request to a worker. It evaluates Nvidia, Trainium, AMD, TPU and Positron profiles against a two-second end-to-end p95 target. The prices, service rates, traffic and startup times are synthetic.
 
