@@ -90,6 +90,31 @@ On these simulated 2.30× spikes the extra reserve recovered 18 passes and lost 
 
 Run `python tune_spike_reserve.py --strong` to reproduce the diagnosis, validation and frozen comparison. [Per-seed diagnosis and held-out bills and p95](docs/strong-reserve-results.txt)
 
+### When does 30% reserve earn its premium?
+
+At 1.95× and 2.06× output length, 17% passed every trace at both durations. The first observed benefit from 30% came at **2.16× for 45 minutes** (four extra passes) and **2.30× for 60 minutes** (seven extra passes). The economics shifted sharply at 45 minutes: the premium per extra pass fell from $143.03 at 2.16× to $22.91 at 2.30×. At 2.50× the higher reserve bought the most additional passes, but still missed 23/48 shorter spikes and 10/48 longer spikes.
+
+Both reserves were frozen before replaying fresh seeds 1501–1548. Each cell uses the same 48 seeds and pairs the two policies on identical multi-turn requests. The forecaster, router, five-accelerator catalog, fallback, 15-minute cadence and startup times are shared. The multiplier scales output length on spike arrivals. A seed passes when its pooled spike-arrival p95 across four two-hour windows is at most two seconds. All costs cover the full eight hours of simulated capacity.
+
+| Spike | 17% pass rate [95% CI] | 30% pass rate [95% CI] | Paired gain, pp [95% CI] | Recovered / lost | Mean bill $, 17% / 30% | Added $ per trace [95% CI] | $ per net extra pass |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 45 min, 1.95× | 100.0% [92.6%, 100.0%] | 100.0% [92.6%, 100.0%] | 0.0 (all pairs tied) | 0 / 0 | $127.01 / $137.01 | +10.00 [+9.56, +10.43] | — |
+| 45 min, 2.06× | 100.0% [92.6%, 100.0%] | 100.0% [92.6%, 100.0%] | 0.0 (all pairs tied) | 0 / 0 | $131.85 / $143.89 | +12.04 [+11.51, +12.56] | — |
+| 45 min, 2.16× | 91.7% [80.4%, 96.7%] | 100.0% [92.6%, 100.0%] | +8.3 [+2.1, +16.7] | 4 / 0 | $137.55 / $149.47 | +11.92 [+11.35, +12.50] | 143.03 |
+| 45 min, 2.30× | 54.2% [40.3%, 67.4%] | 97.9% [89.1%, 99.6%] | +43.8 [+29.2, +58.3] | 21 / 0 | $152.21 / $162.24 | +10.02 [+9.49, +10.57] | 22.91 |
+| 45 min, 2.50× | 2.1% [0.4%, 10.9%] | 52.1% [38.3%, 65.5%] | +50.0 [+35.4, +64.6] | 24 / 0 | $167.05 / $176.35 | +9.31 [+8.59, +10.05] | 18.62 |
+| 60 min, 1.95× | 100.0% [92.6%, 100.0%] | 100.0% [92.6%, 100.0%] | 0.0 (all pairs tied) | 0 / 0 | $133.68 / $144.28 | +10.59 [+10.12, +11.06] | — |
+| 60 min, 2.06× | 100.0% [92.6%, 100.0%] | 100.0% [92.6%, 100.0%] | 0.0 (all pairs tied) | 0 / 0 | $140.34 / $153.10 | +12.76 [+12.24, +13.29] | — |
+| 60 min, 2.16× | 100.0% [92.6%, 100.0%] | 100.0% [92.6%, 100.0%] | 0.0 (all pairs tied) | 0 / 0 | $146.37 / $159.28 | +12.91 [+12.34, +13.48] | — |
+| 60 min, 2.30× | 85.4% [72.8%, 92.8%] | 100.0% [92.6%, 100.0%] | +14.6 [+6.2, +25.0] | 7 / 0 | $163.18 / $175.14 | +11.97 [+11.46, +12.48] | 82.06 |
+| 60 min, 2.50× | 6.2% [2.1%, 16.8%] | 79.2% [65.7%, 88.3%] | +72.9 [+60.4, +85.4] | 35 / 0 | $183.20 / $194.98 | +11.78 [+10.92, +12.67] | 16.16 |
+
+The last column divides total extra spend across the cohort by the net number of additional passing traces. It estimates the break-even value of turning one eight-hour trace into a pass at this workload and catalog price. A dash means the cohort gained no passes. A pass-rate increase can justify the premium when avoiding a missed trace is worth more than that amount.
+
+Pass proportions use Wilson 95% intervals. Gains and cost differences use 10,000 paired whole-seed bootstrap draws. Intervals are pointwise for each scenario, and an all-tied sample gives no bootstrap variation in its observed gain. The 480 pairs reuse 48 independent seeds across the grid. The 60-minute window includes another 15 minutes of spike arrivals after the controller can react, which can change the pooled p95.
+
+Recompute all intervals, including the individual bill intervals, with `python stress_reserve.py --strong --report-only`. Run `python stress_reserve.py --strong` to regenerate the replay. [Per-seed bills and spike p95](docs/strong-reserve-stress.csv)
+
 ### Explore the project
 
 [Read the illustrated guide](docs/balancer-guide.md) for the selection diagram, a worked routing example, a startup timeline, and a breakdown of the advantages and disadvantages.
