@@ -270,3 +270,24 @@ Run `python spike_sweep.py --spike-only --fine-grid` for 1.50× through 2.00× i
 | 60 | 1.9 | $75.80 / 1.888 | $78.80 / 1.850 | $3.00 | both |
 | 60 | 1.95 | $75.80 / 2.082 | $79.55 / 2.020 | $3.75 | neither |
 | 60 | 2 | $75.80 / 2.412 | $82.55 / 2.273 | $6.75 | neither |
+
+## Spike-only crossover at 0.01× resolution
+
+Run `python spike_sweep.py --spike-only --crossover`. This follow-up uses the same frozen policies and four synthetic windows as the 0.05× grid above. Each row pools end-to-end latency for requests arriving during the spike, including those finishing later. Costs cover all four complete windows. A pass requires unrounded p95 at or below 2 seconds.
+
+The tuned policy alone met the target in four of twelve cases. At 45 minutes, the $2.25 premium bought a pass at 1.91× and 1.92×. At 60 minutes, the $3.75 premium bought a pass at 1.93× and 1.94×. Both policies passed at lower sampled multipliers within each duration and both missed at higher ones. These transitions describe this trace and grid.
+
+| Spike minutes | Output multiplier | Input only: bill / spike p95 (s) | Tuned: bill / spike p95 (s) | Extra cost | Policies passing |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 45 | 1.9 | $75.80 / 1.953 | $78.05 / 1.898 | $2.25 | both |
+| 45 | 1.91 | $75.80 / 2.003 | $78.05 / 1.951 | $2.25 | tuned only |
+| 45 | 1.92 | $75.80 / 2.032 | $78.05 / 1.956 | $2.25 | tuned only |
+| 45 | 1.93 | $75.80 / 2.085 | $78.80 / 2.010 | $3.00 | neither |
+| 45 | 1.94 | $75.80 / 2.115 | $78.80 / 2.033 | $3.00 | neither |
+| 45 | 1.95 | $75.80 / 2.159 | $78.80 / 2.078 | $3.00 | neither |
+| 60 | 1.9 | $75.80 / 1.888 | $78.80 / 1.850 | $3.00 | both |
+| 60 | 1.91 | $75.80 / 1.938 | $78.80 / 1.896 | $3.00 | both |
+| 60 | 1.92 | $75.80 / 1.971 | $78.80 / 1.906 | $3.00 | both |
+| 60 | 1.93 | $75.80 / 2.017 | $79.55 / 1.953 | $3.75 | tuned only |
+| 60 | 1.94 | $75.80 / 2.040 | $79.55 / 1.975 | $3.75 | tuned only |
+| 60 | 1.95 | $75.80 / 2.082 | $79.55 / 2.020 | $3.75 | neither |
