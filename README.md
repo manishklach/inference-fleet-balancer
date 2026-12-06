@@ -2,6 +2,8 @@
 
 A CPU-based simulator for choosing accelerator counts every 15 minutes and routing each inference request to a worker. It evaluates Nvidia, Trainium, AMD, TPU and Positron profiles against a two-second end-to-end p95 target. The prices, service rates, traffic and startup times are synthetic.
 
+**Latest release:** [v0.2.0 — release notes and downloads](https://github.com/manishklach/inference-fleet-load-balancer/releases/tag/v0.2.0). Windows x64 downloads include the standalone study executable and a CPython 3.11 wheel. To build this version from source, check out `v0.2.0` before following the instructions below.
+
 **Start here:** [Build the C++ backtest and reproduce the EC2 benchmark](docs/how-to-benchmark.md) · [Run the Python controller and adapt it for deployment](docs/how-to.md) · [Read the scaling story](docs/blog/scaling-the-cpp-backtest.md)
 
 ## Standalone C++ backtest
