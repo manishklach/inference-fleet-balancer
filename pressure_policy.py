@@ -92,12 +92,18 @@ def backtest():
                   "PASS" if p95 <= 2 else "MISS")
 
 
-def evaluate(traces, forecast, policy):
+def evaluate(traces, forecast, policy, arrival_slots=None):
     cost, times = 0, []
     schedule = [(n + 1, t) for n, t in BASE]
-    for day in traces:
+    for index, day in enumerate(traces):
         bill, latency = replay(day, forecast, schedule, policy)
         cost += bill
+        if arrival_slots is not None:
+            # Replay records one end-to-end latency per arrival, in arrival order.
+            first, stop = arrival_slots[index]
+            begin = sum(len(slot) for slot in day[:first])
+            count = sum(len(slot) for slot in day[first:stop])
+            latency = latency[begin:begin + count]
         times.extend(latency)
     times.sort()
     return cost, times[ceil(.95 * len(times)) - 1], mean(x <= 2 for x in times)

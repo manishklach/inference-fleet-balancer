@@ -181,3 +181,50 @@ The experiment fits the same seven training days and evaluates four fresh two-ho
 | 60 | 2.75 | $76.15 / 157.518 | $109.59 / 45.077 |
 | 60 | 3 | $76.49 / 311.768 | $109.64 / 84.791 |
 | 60 | 4 | $82.01 / 1070.854 | $109.86 / 229.121 |
+
+## Does the premium pay off for requests arriving during the spike?
+
+Run `python spike_sweep.py --spike-only`. The same frozen policies serve the same 36 paired scenarios as above. Requests arriving at or after spike onset and strictly before its end enter the percentile, including those that finish after the spike. Each row pools those requests across the same four test windows and uses nearest-rank p95 from arrival through completion. The 1× control uses the same designated arrival slots. Billing still covers the entire replay, including startup and drain.
+
+**The extra signals bought no additional passes on this grid.** Both policies met 2 seconds in the six 1× and 1.5× rows and missed at every tested multiplier from 2× to 4×. Input-only was cheaper throughout. The grid has no measurements strictly between 1.5× and 2×, so the precise crossing in that interval is unresolved.
+
+The clearest change from the full-window result is the 60-minute, 2.05× spike. Spending $6.75 extra lowered spike-arrival p95 from 2.766 s to 2.490 s. The earlier 1.811 s tuned result included requests outside the spike. For a severe 45-minute, 3× spike, the premium cut p95 from 310.479 s to 117.274 s, a substantial backlog reduction that still missed the deadline. For 15-minute spikes, p95 was identical for both policies throughout: the next scheduled decision comes at the end of the spike, and queued requests retain their original worker assignment.
+
+| Spike minutes | Output multiplier | Input only: bill / spike-arrival p95 (s) | Tuned: bill / spike-arrival p95 (s) |
+| ---: | ---: | ---: | ---: |
+| 15 | 1 | $75.80 / 0.599 | $77.30 / 0.599 |
+| 15 | 1.5 | $75.80 / 1.036 | $77.30 / 1.036 |
+| 15 | 2 | $75.80 / 2.883 | $78.80 / 2.883 |
+| 15 | 2.05 | $75.80 / 3.401 | $79.55 / 3.401 |
+| 15 | 2.1 | $75.80 / 4.794 | $78.80 / 4.794 |
+| 15 | 2.15 | $75.80 / 5.464 | $80.30 / 5.464 |
+| 15 | 2.2 | $75.80 / 7.403 | $79.55 / 7.403 |
+| 15 | 2.25 | $75.80 / 9.858 | $79.55 / 9.858 |
+| 15 | 2.5 | $75.81 / 50.068 | $81.06 / 50.068 |
+| 15 | 2.75 | $75.84 / 106.624 | $84.84 / 106.624 |
+| 15 | 3 | $75.89 / 162.080 | $84.89 / 162.080 |
+| 15 | 4 | $76.09 / 395.862 | $85.05 / 395.862 |
+| 45 | 1 | $75.80 / 0.632 | $77.30 / 0.622 |
+| 45 | 1.5 | $75.80 / 1.052 | $77.30 / 1.029 |
+| 45 | 2 | $75.80 / 2.549 | $81.05 / 2.476 |
+| 45 | 2.05 | $75.80 / 2.976 | $81.80 / 2.735 |
+| 45 | 2.1 | $75.80 / 3.788 | $81.05 / 3.744 |
+| 45 | 2.15 | $75.80 / 4.426 | $83.30 / 4.296 |
+| 45 | 2.2 | $75.80 / 6.085 | $82.55 / 6.043 |
+| 45 | 2.25 | $75.80 / 8.316 | $83.30 / 8.312 |
+| 45 | 2.5 | $75.84 / 62.096 | $88.56 / 38.323 |
+| 45 | 2.75 | $76.04 / 169.637 | $102.84 / 75.006 |
+| 45 | 3 | $76.28 / 310.479 | $102.89 / 117.274 |
+| 45 | 4 | $78.06 / 910.603 | $103.11 / 307.471 |
+| 60 | 1 | $75.80 / 0.640 | $77.30 / 0.633 |
+| 60 | 1.5 | $75.80 / 1.061 | $77.30 / 1.043 |
+| 60 | 2 | $75.80 / 2.412 | $82.55 / 2.273 |
+| 60 | 2.05 | $75.80 / 2.766 | $82.55 / 2.490 |
+| 60 | 2.1 | $75.80 / 3.446 | $82.55 / 3.328 |
+| 60 | 2.15 | $75.80 / 4.118 | $83.30 / 3.889 |
+| 60 | 2.2 | $75.81 / 5.744 | $84.05 / 5.657 |
+| 60 | 2.25 | $75.81 / 7.832 | $84.05 / 7.787 |
+| 60 | 2.5 | $75.87 / 60.394 | $93.06 / 37.681 |
+| 60 | 2.75 | $76.15 / 168.267 | $109.59 / 70.578 |
+| 60 | 3 | $76.49 / 320.234 | $109.64 / 105.989 |
+| 60 | 4 | $82.01 / 1107.749 | $109.86 / 281.027 |
