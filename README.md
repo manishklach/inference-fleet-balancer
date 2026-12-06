@@ -23,6 +23,29 @@ With the policy frozen at 15%, a separate test on seeds 901–936 triggered the 
 
 Run `python compare_cache_policies.py --fallback` for the independent fallback comparison. Both experiments run locally with the Python standard library. The [per-seed replay results](docs/cache-policy-results.txt) include the outliers and fallback counts.
 
+### Why seven traces missed with either fallback
+
+All seven misses occurred on seeds where the allocator found a feasible target at every boundary. The two fallbacks therefore made identical decisions. Spike p95 ranged from 2.003s to 2.840s. In every missed trace, minutes 15–30 produced the most late requests.
+
+| Spike phase | Requests exceeding 2s | Mean queue wait | Mean service time |
+| --- | ---: | ---: | ---: |
+| First 15 minutes | 8,787 / 181,085 | 0.253s | 0.531s |
+| Minutes 15–30 | 20,484 / 190,356 | 1.041s | 0.429s |
+| Minutes 30–45 | 1,166 / 176,148 | 0.060s | 0.422s |
+
+In the middle phase, 19,656 of 20,484 late requests (96.0%) took at most two seconds in service and crossed the deadline in the queue. At a 15-minute boundary, the controller can request more workers in response to longer outputs, but those workers take 120–240 seconds to start. Replaying each failed seed with instantaneous startup and the same policy brought **all seven** below target (1.310–1.404s). Subsequent queues, routing and controller observations can change in this counterfactual. It isolates the effect of startup in the replay without assuming every late request waited for a boot.
+
+**Fix tested:** buy slightly more capacity through the existing allocator. Every operational replay retains the normal boot delays, cache-aware router, forecast, 15-minute cadence and catalog-maximum fallback. On validation seeds 1001–1016, margins of 15%, 17%, 19%, 22% and 25% passed 14, 16, 16, 15 and 16 seeds respectively. Maximizing passes and then minimizing mean bill selected **17%** ($132.46 on validation). Fleet choices are discrete, so a larger margin need not improve every trace.
+
+| Frozen policy on seeds 1101–1136 | Seeds meeting 2s spike p95 (Wilson 95% CI) | Mean full-trace bill (95% CI) |
+| --- | ---: | ---: |
+| Current 15% margin | 30/36 · 83.3% (68.1–92.1%) | $130.74 ($130.22–$131.29) |
+| Selected 17% margin | 36/36 · 100% (90.4–100%) | $132.41 ($131.91–$132.95) |
+
+The extra reserve recovered six passes and lost zero. The paired pass-rate gain was **16.7 percentage points** (95% CI +5.6 to +30.6) at an extra **$1.67 per eight-hour trace** (95% CI $1.38–$1.97), about 1.3%. Both policies invoked the fallback on the same four seeds. Each seed pools spike arrivals across four two-hour windows with a 45-minute, 2.06× output-length spike. Bills cover whole windows. Bill and paired-difference intervals use 10,000 whole-seed bootstrap draws. These results apply to this synthetic workload and catalog.
+
+Run `python tune_spike_reserve.py` to reproduce the diagnosis, validation selection and fresh-seed comparison. [Per-seed results](docs/spike-reserve-results.txt)
+
 ### Explore the project
 
 [Read the illustrated guide](docs/balancer-guide.md) for the selection diagram, a worked routing example, a startup timeline, and a breakdown of the advantages and disadvantages.

@@ -42,9 +42,11 @@ class CatalogFallback:
         return self.last
 
 
-def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False):
+def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False, instant_start=False):
     rng = Random(seed)
     traces = [(sessions(rng, start), start) for start in (1, 2, 3, 4)]
+    # Diagnostic counterfactual: only replayed boot time changes.
+    chips = [(p, d, price, 0) for p, d, price, _ in pool.chips] if instant_start else pool.chips
     results = {}
     for name, percent in arms:
         arm = copy(pool)
@@ -72,7 +74,7 @@ def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False)
                         if wait + service > 2:
                             counts[phase, "late"] += 1
                             counts[phase, "queue-dependent"] += service <= 2
-                bill, lags = replay(day, forecast, initial, policy, pool.chips,
+                bill, lags = replay(day, forecast, initial, policy, chips,
                                     on_request=observe if diagnose else None, cache=PrefixCache(True))
                 if hold_last:
                     counts["infeasible"] += policy.failures
