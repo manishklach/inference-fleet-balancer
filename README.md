@@ -186,7 +186,7 @@ The experiment fits the same seven training days and evaluates four fresh two-ho
 
 Run `python spike_sweep.py --spike-only`. The same frozen policies serve the same 36 paired scenarios as above. Requests arriving at or after spike onset and strictly before its end enter the percentile, including those that finish after the spike. Each row pools those requests across the same four test windows and uses nearest-rank p95 from arrival through completion. The 1× control uses the same designated arrival slots. Billing still covers the entire replay, including startup and drain.
 
-**The extra signals bought no additional passes on this grid.** Both policies met 2 seconds in the six 1× and 1.5× rows and missed at every tested multiplier from 2× to 4×. Input-only was cheaper throughout. The grid has no measurements strictly between 1.5× and 2×, so the precise crossing in that interval is unresolved.
+**The extra signals bought no additional passes on this grid.** Both policies met 2 seconds in the six 1× and 1.5× rows and missed at every tested multiplier from 2× to 4×. Input-only was cheaper throughout. The [fine-grid follow-up](#fine-grid-spike-arrival-results) tests the intervening range.
 
 The clearest change from the full-window result is the 60-minute, 2.05× spike. Spending $6.75 extra lowered spike-arrival p95 from 2.766 s to 2.490 s. The earlier 1.811 s tuned result included requests outside the spike. For a severe 45-minute, 3× spike, the premium cut p95 from 310.479 s to 117.274 s, a substantial backlog reduction that still missed the deadline. For 15-minute spikes, p95 was identical for both policies throughout: the next scheduled decision comes at the end of the spike, and queued requests retain their original worker assignment.
 
@@ -228,3 +228,45 @@ The clearest change from the full-window result is the 60-minute, 2.05× spike. 
 | 60 | 2.75 | $76.15 / 168.267 | $109.59 / 70.578 |
 | 60 | 3 | $76.49 / 320.234 | $109.64 / 105.989 |
 | 60 | 4 | $82.01 / 1107.749 | $109.86 / 281.027 |
+
+## Fine-grid spike-arrival results
+
+Run `python spike_sweep.py --spike-only --fine-grid` for 1.50× through 2.00× inclusive in 0.05× steps. The policies, four trace windows, start slots, arrival-based latency filter, and full-window billing match the spike-only sweep above. Pass/fail uses unrounded pooled p95 ≤ 2 seconds.
+
+**Zero of 33 tested cases yielded a tuned-only pass.** Both passed 25 cases and both missed eight. At 15 minutes both passed through 1.80× and first missed at 1.85×. At 45 and 60 minutes both passed through 1.90× and first missed at 1.95×. The closest tuned-only opportunity was 60 minutes at 1.95×: $3.75 extra across four windows lowered p95 from 2.082 s to 2.020 s, still 20 ms over target. The premium ranged from $1.50 to $6.75. These outcomes apply to the sampled multipliers; a narrower crossover between points remains possible.
+
+| Spike minutes | Output multiplier | Input only: bill / spike p95 (s) | Tuned: bill / spike p95 (s) | Extra cost | Policies passing |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 15 | 1.5 | $75.80 / 1.036 | $77.30 / 1.036 | $1.50 | both |
+| 15 | 1.55 | $75.80 / 1.111 | $77.30 / 1.111 | $1.50 | both |
+| 15 | 1.6 | $75.80 / 1.198 | $77.30 / 1.198 | $1.50 | both |
+| 15 | 1.65 | $75.80 / 1.310 | $78.05 / 1.310 | $2.25 | both |
+| 15 | 1.7 | $75.80 / 1.386 | $78.05 / 1.386 | $2.25 | both |
+| 15 | 1.75 | $75.80 / 1.542 | $77.30 / 1.542 | $1.50 | both |
+| 15 | 1.8 | $75.80 / 1.733 | $78.05 / 1.733 | $2.25 | both |
+| 15 | 1.85 | $75.80 / 2.005 | $78.80 / 2.005 | $3.00 | neither |
+| 15 | 1.9 | $75.80 / 2.346 | $78.05 / 2.346 | $2.25 | neither |
+| 15 | 1.95 | $75.80 / 2.579 | $78.80 / 2.579 | $3.00 | neither |
+| 15 | 2 | $75.80 / 2.883 | $78.80 / 2.883 | $3.00 | neither |
+| 45 | 1.5 | $75.80 / 1.052 | $77.30 / 1.029 | $1.50 | both |
+| 45 | 1.55 | $75.80 / 1.121 | $77.30 / 1.093 | $1.50 | both |
+| 45 | 1.6 | $75.80 / 1.188 | $77.30 / 1.161 | $1.50 | both |
+| 45 | 1.65 | $75.80 / 1.267 | $78.05 / 1.220 | $2.25 | both |
+| 45 | 1.7 | $75.80 / 1.349 | $78.05 / 1.297 | $2.25 | both |
+| 45 | 1.75 | $75.80 / 1.464 | $77.30 / 1.430 | $1.50 | both |
+| 45 | 1.8 | $75.80 / 1.596 | $78.05 / 1.558 | $2.25 | both |
+| 45 | 1.85 | $75.80 / 1.756 | $78.80 / 1.680 | $3.00 | both |
+| 45 | 1.9 | $75.80 / 1.953 | $78.05 / 1.898 | $2.25 | both |
+| 45 | 1.95 | $75.80 / 2.159 | $78.80 / 2.078 | $3.00 | neither |
+| 45 | 2 | $75.80 / 2.549 | $81.05 / 2.476 | $5.25 | neither |
+| 60 | 1.5 | $75.80 / 1.061 | $77.30 / 1.043 | $1.50 | both |
+| 60 | 1.55 | $75.80 / 1.125 | $78.05 / 1.106 | $2.25 | both |
+| 60 | 1.6 | $75.80 / 1.191 | $78.05 / 1.170 | $2.25 | both |
+| 60 | 1.65 | $75.80 / 1.268 | $78.80 / 1.232 | $3.00 | both |
+| 60 | 1.7 | $75.80 / 1.348 | $78.80 / 1.307 | $3.00 | both |
+| 60 | 1.75 | $75.80 / 1.455 | $78.05 / 1.428 | $2.25 | both |
+| 60 | 1.8 | $75.80 / 1.578 | $78.80 / 1.550 | $3.00 | both |
+| 60 | 1.85 | $75.80 / 1.716 | $79.55 / 1.661 | $3.75 | both |
+| 60 | 1.9 | $75.80 / 1.888 | $78.80 / 1.850 | $3.00 | both |
+| 60 | 1.95 | $75.80 / 2.082 | $79.55 / 2.020 | $3.75 | neither |
+| 60 | 2 | $75.80 / 2.412 | $82.55 / 2.273 | $6.75 | neither |
