@@ -12,9 +12,10 @@ from forecast_comparison import summarize_forecast
 from tune_cache_margin import trained_replay
 
 
-def startup_diagnostic(run, misses, current, diagnose=False):
-    for seed in misses:
-        row = run(seed, arms=[current], instant_start=True, diagnose=diagnose)[current]
+def startup_diagnostic(workers, run, misses, current, diagnose=False):
+    rows = workers.map(partial(run, arms=[current], instant_start=True, diagnose=diagnose), misses)
+    for seed, result in zip(misses, rows):
+        row = result[current]
         print("instant startup", seed, f"{row[1]:.3f}s", flush=True)
         if diagnose and row[1] > 2:
             counts = row[2]
@@ -24,19 +25,28 @@ def startup_diagnostic(run, misses, current, diagnose=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--strong", action="store_true", help="Investigate the 45-minute 2.30x stress case")
+    cases = parser.add_mutually_exclusive_group()
+    cases.add_argument("--extreme", action="store_true", help="Investigate the 45-minute 2.50x stress case")
+    cases.add_argument("--strong", action="store_true", help="Investigate the 45-minute 2.30x stress case")
     args = parser.parse_args()
     archived = {}
-    if args.strong:
-        path = Path(__file__).with_name("docs") / "reserve-stress.csv"
+    if args.strong or args.extreme:
+        if args.extreme:
+            factor, margin, margins = 2.50, 30, (30, 35, 40, 45, 50, 60)
+            validation, test = range(1601, 1617), range(1701, 1749)
+            filename, expected = "strong-reserve-stress.csv", 23
+        else:
+            factor, margin, margins = 2.30, 17, (17, 20, 23, 26, 30)
+            validation, test = range(1301, 1317), range(1401, 1449)
+            filename, expected = "reserve-stress.csv", 16
+        path = Path(__file__).with_name("docs") / filename
         with path.open(newline="") as src:
-            archived = {int(r["seed"]): float(r["p95_17"]) for r in csv.DictReader(src)
-                        if int(r["minutes"]) == 45 and float(r["factor"]) == 2.30 and float(r["p95_17"]) > 2}
+            metric = f"p95_{margin}"
+            archived = {int(r["seed"]): float(r[metric]) for r in csv.DictReader(src)
+                        if int(r["minutes"]) == 45 and float(r["factor"]) == factor and float(r[metric]) > 2}
         misses = sorted(archived)
-        if len(misses) != 16:
-            raise ValueError("Expected the 16 published misses")
-        factor, margin, margins = 2.30, 17, (17, 20, 23, 26, 30)
-        validation, test = range(1301, 1317), range(1401, 1449)
+        if len(misses) != expected:
+            raise ValueError(f"Expected {expected} published misses")
     else:
         factor, margin, margins = 2.06, 15, (15, 17, 19, 22, 25)
         misses = (904, 907, 916, 923, 925, 929, 935)
@@ -44,7 +54,7 @@ def main():
     current = ("catalog-max", margin)
     grid = [("catalog-max", m) for m in margins]
     run = partial(trained_replay(), hold_last=True, factor=factor)
-    with ProcessPoolExecutor(max_workers=8 if args.strong else 4) as workers:
+    with ProcessPoolExecutor(max_workers=8 if archived else 4) as workers:
         rows = workers.map(partial(run, arms=[current], diagnose=True), misses)
         totals = Counter()
         for seed, row in zip(misses, rows):
@@ -57,7 +67,7 @@ def main():
         for i in range(3):
             print("phase", i + 1, {key: totals[i, key] for key in
                   ("requests", "late", "queue-dependent", "wait", "service")}, flush=True)
-        startup_diagnostic(run, misses, current, diagnose=args.strong)
+        startup_diagnostic(workers, run, misses, current, diagnose=bool(archived))
         rows = list(workers.map(partial(run, arms=grid), validation))
         ranked = []
         for key in grid:
