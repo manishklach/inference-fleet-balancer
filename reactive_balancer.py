@@ -103,6 +103,7 @@ if __name__ == "__main__":
     for name in ("seasonal-input", "seasonal-output", "arrival-ratio", "prompt-ratio", "response-ratio"):
         forecast_cmd.add_argument("--" + name, required=True, type=float)
     forecast_cmd.add_argument("--catalog", help="Allocate named workers from this accelerator JSON catalog")
+    forecast_cmd.add_argument("--allocator", choices=("latency", "throughput"), help="Catalog allocation mode (default: latency)")
     forecast_cmd.add_argument("--current-workers", help="JSON object of ready counts by accelerator name")
     forecast_cmd.add_argument("--input-trigger", type=float, default=1.5)
     forecast_cmd.add_argument("--output-trigger", type=float, default=2.5)
@@ -126,13 +127,15 @@ if __name__ == "__main__":
         else:
             n, t = forecast_target(BASE[args.slot], seasonal, *ratios, args.queue_depth, settings)
         desired = {"nvidia": n, "trainium": t}
+        if args.allocator and not args.catalog:
+            parser.error("--allocator requires --catalog")
         if args.current_workers and not args.catalog:
             parser.error("--current-workers requires --catalog")
         if args.catalog:
-            from accelerator_pool import AcceleratorPool
+            from accelerator_pool import make_allocator
             from pathlib import Path
             try:
-                pool = AcceleratorPool(json.loads(Path(args.catalog).read_text(encoding="utf-8-sig")))
+                pool = make_allocator(json.loads(Path(args.catalog).read_text(encoding="utf-8-sig")), args.allocator or "latency")
                 rates = predict_rates(seasonal, *ratios, (1, 0, 1)) if args.slot else seasonal
                 current = None
                 if args.current_workers:

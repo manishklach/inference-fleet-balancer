@@ -14,7 +14,7 @@ With Python 3.11, run `python queue_replay_example.py`. No accounts, hardware, p
 
 The [example catalog](example_accelerators.json) includes five simulated accelerator profiles. Add another ASIC by adding a named JSON entry. Each profile defines prefill and decode tokens/s, price per instance-hour, startup seconds and a maximum instance count. Use only pools that can serve your model. The example parameters are synthetic and make no claim about vendor performance, availability or price.
 
-The allocator converts each quarter-hour capacity target to throughput for the controller's token mix. It enumerates count combinations within catalog limits and chooses the cheapest hourly mix that covers the target. Given current workers, it retains previously provisioned throughput up to the new requirement so swapping pools does not discard warm capacity prematurely. Estimated service capacity is additive across workers; aggregate throughput alone cannot guarantee tail latency. Replay uses each chip's own startup, routing service time, drain and price to measure the actual outcome. This exhaustive allocator is intended for small catalogs and replica limits.
+The default catalog allocator measures p95 latency versus offered load for each simulated accelerator and token mix. It uses the resulting request/s capacities to choose the least expensive feasible hourly mix, subject to replica limits and retaining warm capacity. The original throughput-only allocator remains available with `--allocator throughput`. Replay measures end-to-end latency with the same per-request router, startup delays and billing. See the [paired allocator backtest](#latency-versus-load-for-five-accelerator-allocation).
 
 Run `python accelerator_pool.py --thresholds 1.5 1.9 4` for one window, or follow the [catalog recommendation example](docs/how-to.md#configure-accelerator-pools). The [validation and 36-seed results](#validation-tuned-forecast-controller) compare the policies on both hardware configurations.
 
@@ -478,3 +478,42 @@ Run `python tune_forecast.py --catalog example_accelerators.json`. This second c
 | 60 min, all | 0.0% [0.0%, 0.0%] | 0.0% [0.0%, 0.0%] | +0.0 [+0.0, +0.0] | 0 / 0 | $86.81 / $104.49 | +17.67 [+17.02, +18.26] |
 
 Both five-pool policies missed the spike-arrival target in every seed/strength pair. The forecast policy spent an additional $14.38 for 45-minute spikes and $17.67 for 60-minute spikes without recovering a deadline pass. Across 36 seeds, a two-sided exact 95% interval for a seed achieving any pass across the tested scenarios is 0%–9.7%. This is a transfer result for synthetic profiles and a throughput-based allocator, not a hardware benchmark. For example, in the first seed-101 window at 1.98× for 45 minutes, the forecast policy starts with three Trainium workers and uses AMD, TPU and Positron later in the window; its spike-arrival p95 is 2.373 s. The allocator prices aggregate throughput, while the deadline is measured per request and includes queue time.
+
+## Latency versus load for five-accelerator allocation
+
+Run `python latency_pool.py` to reproduce the paired allocator comparison. Use `python latency_pool.py --show-curves` to export the calibration points as CSV. The catalog recommendation CLI and one-window demo default to latency-aware allocation. The historical policy sweeps retain their explicit throughput allocator.
+
+**Calibration.** The simulator samples 4,608 paired prompt and response lengths from seed-7 training days 1–7 with replacement (sampling seed 917). For each accelerator and each of ten mean response lengths from 64 to 512 tokens, it rescales the response sizes and simulates a warm, single-worker FIFO queue. It sweeps the Poisson arrival rate from 5% through 95% of the worker's nominal throughput in five-point steps. It discards the first 512 arrivals at each point and measures nearest-rank end-to-end p95 over the remaining 4,096, including queue time. All devices see common sampled lengths and arrival gaps. The safe rate is the highest tested requests/s with p95 ≤ 2 s; zero means no tested rate qualified. These are synthetic calibration curves, not measurements on physical hardware.
+
+| Accelerator | Safe requests/s, 128 output tokens | 192 tokens | 256 tokens |
+| --- | ---: | ---: | ---: |
+| Nvidia | 2.89 | 2.01 | 1.42 |
+| Trainium | 1.23 | 0.44 | 0.00 |
+| AMD | 2.58 | 1.73 | 1.18 |
+| TPU | 2.22 | 1.28 | 0.82 |
+| Positron | 2.79 | 2.00 | 1.58 |
+
+**Decision at each boundary.** Divide predicted input tokens/s by the calibration mean prompt length (787.6 tokens) to estimate arrivals/s. Divide predicted output tokens/s by that arrival rate to estimate response length and round up to the next calibrated bin. The allocator requires enough summed safe capacity to cover both the projected arrival rate and the frozen controller's reference worker target valued on the same curves. It picks the cheapest feasible hourly mix and retains warm capacity up to the new requirement. It reports an error if the response size exceeds calibration or the catalog cannot supply the target. The model assumes representative prompt lengths and additive single-worker capacities; replay tests these approximations with heterogeneous queues and worker startup.
+
+**Paired held-out experiment.** Both arms use the same five-chip catalog, forecast weights (1, 0, 1), thresholds (1.5× input, 1.9× output, four waiting requests), reserve, and earliest-estimated-finish router. Each experiences its own queue and completions. Only allocation changes, including the initial prewarmed mix. The comparator is the previous forecast controller with throughput-based allocation. The 36 test seeds (101–136), four windows per seed, spike strengths, durations and metric match the previous comparison. Each pass is an unrounded spike-arrival p95 ≤ 2 s; bills include startup and drain over the four entire windows.
+
+Intervals are pointwise 95%. Per-strength pass rates use Wilson intervals. Duration pass rates, paired differences in pass rate and paired differences in mean bill use 10,000 bootstrap resamples of whole seeds, keeping the paired policies and included strengths together. Duration summaries weight the five strengths equally. Differences are latency-aware minus throughput-only. Recovered / lost counts the paired deadline disagreements.
+
+| Spike | Throughput pass rate [CI] | Latency-aware pass rate [CI] | Difference, pp [CI] | Recovered / lost | Mean bills, throughput / latency | Bill difference, dollars [CI] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 45 min, 1.98x | 0.0% [0.0%, 9.6%] | 100.0% [90.4%, 100.0%] | +100.0 [+100.0, +100.0] | 36 / 0 | $98.36 / $95.30 | -3.06 [-3.76, -2.32] |
+| 45 min, 2.00x | 0.0% [0.0%, 9.6%] | 97.2% [85.8%, 99.5%] | +97.2 [+91.7, +100.0] | 35 / 0 | $99.35 / $95.99 | -3.37 [-3.89, -2.82] |
+| 45 min, 2.02x | 0.0% [0.0%, 9.6%] | 91.7% [78.2%, 97.1%] | +91.7 [+83.3, +100.0] | 33 / 0 | $99.82 / $96.43 | -3.39 [-3.85, -2.92] |
+| 45 min, 2.04x | 0.0% [0.0%, 9.6%] | 80.6% [65.0%, 90.2%] | +80.6 [+66.7, +91.7] | 29 / 0 | $100.08 / $97.11 | -2.97 [-3.43, -2.48] |
+| 45 min, 2.06x | 0.0% [0.0%, 9.6%] | 55.6% [39.6%, 70.5%] | +55.6 [+38.9, +72.2] | 20 / 0 | $100.37 / $97.74 | -2.62 [-3.17, -2.02] |
+| 45 min, all | 0.0% [0.0%, 0.0%] | 85.0% [78.3%, 91.7%] | +85.0 [+78.3, +91.7] | 153 / 0 | $99.59 / $96.51 | -3.08 [-3.48, -2.67] |
+| 60 min, 1.98x | 0.0% [0.0%, 9.6%] | 100.0% [90.4%, 100.0%] | +100.0 [+100.0, +100.0] | 36 / 0 | $102.79 / $100.22 | -2.57 [-3.37, -1.77] |
+| 60 min, 2.00x | 0.0% [0.0%, 9.6%] | 100.0% [90.4%, 100.0%] | +100.0 [+100.0, +100.0] | 36 / 0 | $104.15 / $101.21 | -2.94 [-3.68, -2.14] |
+| 60 min, 2.02x | 0.0% [0.0%, 9.6%] | 100.0% [90.4%, 100.0%] | +100.0 [+100.0, +100.0] | 36 / 0 | $104.71 / $101.82 | -2.89 [-3.50, -2.24] |
+| 60 min, 2.04x | 0.0% [0.0%, 9.6%] | 100.0% [90.4%, 100.0%] | +100.0 [+100.0, +100.0] | 36 / 0 | $105.20 / $102.50 | -2.70 [-3.23, -2.15] |
+| 60 min, 2.06x | 0.0% [0.0%, 9.6%] | 88.9% [74.7%, 95.6%] | +88.9 [+77.8, +97.2] | 32 / 0 | $105.58 / $103.15 | -2.43 [-3.01, -1.81] |
+| 60 min, all | 0.0% [0.0%, 0.0%] | 97.8% [95.6%, 99.4%] | +97.8 [+95.6, +99.4] | 176 / 0 | $104.49 / $101.78 | -2.71 [-3.21, -2.19] |
+
+**Outcome.** With the forecast and router frozen, latency-aware allocation recovered 153 of 180 cases for 45-minute spikes and 176 of 180 for 60-minute spikes. The throughput arm reproduced the previously published bills and missed all 360 cases. Mean savings per four-window comparison were $3.08 and $2.71 respectively. The largest remaining gap was the 45-minute, 2.06× spike: 20/36 seeds passed, versus 32/36 for 60 minutes at the same strength. These are paired simulation results for this catalog and traffic distribution.
+
+A bootstrap of all-zero outcomes gives a zero-width interval for the throughput arm. Across the 36 independent seeds, zero saw any throughput-only pass at any tested strength or duration. A two-sided exact 95% interval for that seed-level event is 0%–9.7%.

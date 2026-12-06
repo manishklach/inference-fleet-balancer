@@ -10,7 +10,7 @@ from pressure_policy import Controller, evaluate, fit_forecast, longer
 from queue_replay_example import make_day
 
 
-def run_seed(seed, factors, compare_forecast=False, thresholds=(1.5, 2.5, 4), catalog=None):
+def run_seed(seed, factors, compare_forecast=False, thresholds=(1.5, 2.5, 4), catalog=None, latency_pool=None):
     training_rng = Random(7)
     training = [make_day(training_rng) for _ in range(7)]
     forecast = fit_forecast(training)
@@ -34,7 +34,11 @@ def run_seed(seed, factors, compare_forecast=False, thresholds=(1.5, 2.5, 4), ca
         for hundredths in factors:
             factor = hundredths / 100
             traces = [longer(day, first, factor, slots) for day, first in zip(days, starts)]
-            if catalog is None:
+            if latency_pool is not None:
+                base, tuned = [evaluate(traces, forecast, None, windows, pool=arm,
+                                        controller_factory=partial(PoolController, forecast, request_rates, thresholds, arm))
+                               for arm in (pool, latency_pool)]
+            elif catalog is None:
                 base, tuned = [evaluate(traces, forecast, policy, windows) for policy in policies]
             else:
                 base, tuned = [evaluate(traces, forecast, None, windows, pool=pool, controller_factory=f)

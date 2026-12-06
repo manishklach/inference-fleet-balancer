@@ -46,6 +46,9 @@ class AcceleratorPool:
             return total / (inp / chip[0] + out / chip[1])
         required = sum(n * capacity(chip) for n, chip in zip(reference, CHIPS))
         shares = [capacity(chip) for chip in self.chips]
+        return self.choose_counts(required, shares, current)
+
+    def choose_counts(self, required, shares, current):
         if current is not None:
             if len(current) != len(shares) or any(type(n) is not int or n < 0 for n in current):
                 raise ValueError("Invalid current worker counts")
@@ -91,13 +94,23 @@ class TunedPoolController(Controller):
         return self.pool.allocate(reference, mix, self.current)
 
 
+def make_allocator(catalog, mode):
+    if mode == "throughput":
+        return AcceleratorPool(catalog)
+    if mode == "latency":
+        from latency_pool import LatencyPool
+        return LatencyPool(catalog)
+    raise ValueError(f"Unknown allocator: {mode}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", type=Path, default=Path(__file__).with_name("example_accelerators.json"))
+    parser.add_argument("--allocator", choices=("latency", "throughput"), default="latency")
     parser.add_argument("--thresholds", nargs=3, metavar=("INPUT", "OUTPUT", "QUEUE"),
                         default=("1.5", "2.5", "4"))
     args = parser.parse_args()
-    pool = AcceleratorPool(json.loads(args.catalog.read_text(encoding="utf-8-sig")))
+    pool = make_allocator(json.loads(args.catalog.read_text(encoding="utf-8-sig")), args.allocator)
     rng = Random(7)
     training = [make_day(rng) for _ in range(7)]
     forecast = fit_forecast(training)

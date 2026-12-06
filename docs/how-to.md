@@ -52,3 +52,7 @@ python reactive_balancer.py forecast-recommend --slot 4 --seasonal-input 6000 --
 ```
 
 For a running fleet, also pass `--current-workers` with a JSON object of ready counts, for example `'{"nvidia":2,"trainium":1,"amd":0,"tpu":0,"positron":0}'` in a POSIX shell. Current counts constrain capacity retirement. Without current counts the CLI chooses a fresh mix. If no feasible mix fits the limits the command reports an error; retain the last healthy deployment until capacity is available. Route only to ready replicas, track starts separately in your provider adapter, and drain retiring workers. The sample catalog uses startup times shorter than the decision interval; calibrate partial readiness explicitly for pools that span multiple intervals.
+
+### Choose the catalog allocator
+
+Catalog recommendations now default to `--allocator latency`. For the same inputs, pass `--allocator throughput` to reproduce the earlier planner. The resulting JSON still gives desired totals per named accelerator. Both modes use the catalog's rates, prices, startup times and replica limits. The latency allocator calibrates from synthetic training traffic at construction; keep an initialized instance for repeated decisions. Inspect its simulated curves with `python latency_pool.py --show-curves`. For a production integration, profile actual service latency across request mixes, concurrency and batching on your runtime before using the capacity estimates.
