@@ -19,7 +19,7 @@ jobs:
       - run: python -m unittest discover -v
       - run: python verify_artifacts.py
       - run: python -m pip install .
-      - run: inference-fleet-balancer recommend --slot 4 --recent-rate 8000 --reference-rate 5000 --threshold 1.5 --reserve 1
+      - run: inference-fleet-load-balancer recommend --slot 4 --recent-rate 8000 --reference-rate 5000 --threshold 1.5 --reserve 1
       - name: Test installed native modules
         env:
           FLEET_BACKEND: cpp

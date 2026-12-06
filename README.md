@@ -85,7 +85,7 @@ The native build runs the request loop, pending-work queues, load-curve calibrat
 
 ```sh
 python -m pip install .
-inference-fleet-balancer --help
+inference-fleet-load-balancer --help
 python benchmark_native.py --check-only
 python benchmark_native.py
 ```

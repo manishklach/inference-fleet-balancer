@@ -1,4 +1,4 @@
-# Inference Fleet Balancer
+# Inference Fleet Load Balancer
 
 Choose accelerator counts for each 15-minute slot and measure them against a 2-second end-to-end p95 target. The configurable catalog supports Nvidia, AWS Trainium, AMD, Google TPU, Positron, and additional named ASIC profiles. The original Nvidia/Trainium experiments remain reproducible. The balancer uses historical request replay to price and validate schedules before applying them to held-out traffic.
 

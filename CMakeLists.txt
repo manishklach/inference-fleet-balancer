@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.19)
-project(inference_fleet_balancer LANGUAGES CXX)
+project(inference_fleet_load_balancer LANGUAGES CXX)
 add_executable(fleet-backtest native/main.cpp native/study.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(fleet-backtest PRIVATE Threads::Threads)
