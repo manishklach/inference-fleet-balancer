@@ -8,16 +8,21 @@ import time
 from pathlib import Path
 
 exe = Path(sys.argv[1]).resolve()
-# A balanced four-condition order puts each count in every position once.
-if len(sys.argv) == 2:
-    counts = (1, 2, 4, 8)
-    orders = [(1, 2, 8, 4), (2, 4, 1, 8), (4, 8, 2, 1), (8, 1, 4, 2)]
-else:
+# Rotate an alternating low/high order so every count occupies every position.
+# A single extra argument retains the original paired comparison.
+if len(sys.argv) == 3:
     workers = int(sys.argv[2])
-    if workers <= 1 or len(sys.argv) != 3:
-        raise SystemExit("usage: benchmark_study.py EXECUTABLE [parallel_workers > 1]")
+    if workers <= 1:
+        raise SystemExit("parallel_workers must exceed one")
     counts = (1, workers)
     orders = [counts, counts[::-1]] * 2
+else:
+    counts = tuple(map(int, sys.argv[2:])) or (1, 2, 4, 8)
+    if counts[0] != 1 or tuple(sorted(set(counts))) != counts:
+        raise SystemExit("supply increasing thread counts starting with 1")
+    offsets = [0] + [(i + 1) // 2 if i % 2 else -(i // 2) for i in range(1, len(counts))]
+    orders = [[counts[(start + offset) % len(counts)] for offset in offsets]
+              for start in range(len(counts))]
 reference = None
 archive = Path(__file__).with_name("docs") / "standalone-reserve-study.jsonl"
 archived = [json.loads(line) for line in archive.read_bytes().splitlines()]

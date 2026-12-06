@@ -30,11 +30,30 @@ The benchmark timed the **entire process** on a four-core, eight-logical-process
 | 4 | 7.30 s | 2.74× | 35.0% |
 | 8 | 5.13 s | 3.90× | 29.8% |
 
-![Measured full-study speedup increases from 1.00× to 1.78×, 2.74× and 3.90× at 1, 2, 4 and 8 threads.](docs/figures/thread-scaling.png)
-
 Gains diminished with each doubling. Scaling continued past the four physical cores: using all eight logical processors saved another 2.17 seconds per study. Eight threads were fastest in every block. These measurements cover up to eight threads on this CPU.
 
 **Exact parity.** All 16 runs produced byte-identical detailed output, with the same SHA-256 digest as the earlier serial benchmark. That covers all 144 validation and 96 held-out seed-policy records (bill, spike p95 and fallback count), plus all nine summary records, including selection, resampling counts and confidence intervals. Workers share the fitted model read-only, and the program aggregates in seed order after each cohort finishes. Add `--details` to inspect individual validation scores. To repeat the timing and byte comparison, run `python benchmark_study.py PATH_TO_EXECUTABLE`. CTest also checks full serial/parallel parity using only the standalone executable and CMake. [Per-run timings and output digest](docs/thread-scaling.json)
+
+#### Sydney EC2 scaling through 32 workers
+
+The CPU-only `c7i.2xlarge` exposed eight vCPUs across four physical Intel Xeon Platinum 8488C cores. The Amazon Linux 2023 Release build ran the same 24-seed validation and 48-seed held-out study six times at each worker count, once in each position within a six-run block. At 16 and 32 workers the worker threads share the same eight vCPUs.
+
+| EC2 workers | Median full-study time | Speedup vs. 1 worker | Observed time range |
+| ---: | ---: | ---: | ---: |
+| 1 | 15.30 s | 1.00× | 15.20–15.35 s |
+| 2 | 8.10 s | 1.89× | 8.07–8.11 s |
+| 4 | 4.13 s | 3.70× | 4.12–4.15 s |
+| 8 | 2.90 s | 5.27× | 2.89–2.93 s |
+| 16 | 3.05 s | 5.02× | 2.98–3.17 s |
+| 32 | 2.99 s | 5.11× | 2.94–3.01 s |
+
+The lowest median was **2.90 s at 8 workers**. Compared with eight workers, 16 workers took 4.9% longer and 32 took 3.1% longer. The study evaluates at most 24 seeds concurrently during validation and 32 during the 48-seed held-out phase with the 32-worker setting.
+
+![Full-study speedup on Sydney EC2 through 32 workers and local Ryzen through eight workers](docs/figures/thread-scaling.png)
+
+Each line uses its own host's one-thread median as the baseline. Vertical bars span the observed runs. Shading marks worker counts above the EC2 vCPU count.
+
+All 36 timed runs matched an independent EC2 single-thread run byte for byte across all 249 records, including each validation and held-out score and the bootstrap and confidence-interval summaries. The 105 records also present in the Windows archive passed a numeric comparison (absolute tolerance 1e-10, relative tolerance 1e-12). Reproduce with `python benchmark_study.py PATH_TO_EXECUTABLE 1 2 4 8 16 32`. [EC2 timings and output digest](docs/ec2-thread-scaling.json)
 
 ### Single-seed performance across implementations
 

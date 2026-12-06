@@ -1,0 +1,175 @@
+{
+  "trials": [
+    {
+      "threads": 1,
+      "seconds": 15.334357120999996
+    },
+    {
+      "threads": 2,
+      "seconds": 8.10621459499999
+    },
+    {
+      "threads": 32,
+      "seconds": 2.9885920490000046
+    },
+    {
+      "threads": 4,
+      "seconds": 4.148030482999999
+    },
+    {
+      "threads": 16,
+      "seconds": 3.0381761969999985
+    },
+    {
+      "threads": 8,
+      "seconds": 2.9057979620000083
+    },
+    {
+      "threads": 2,
+      "seconds": 8.100899718999997
+    },
+    {
+      "threads": 4,
+      "seconds": 4.131096216000003
+    },
+    {
+      "threads": 1,
+      "seconds": 15.350713705999993
+    },
+    {
+      "threads": 8,
+      "seconds": 2.930698984000003
+    },
+    {
+      "threads": 32,
+      "seconds": 2.9873628759999917
+    },
+    {
+      "threads": 16,
+      "seconds": 3.1694647939999925
+    },
+    {
+      "threads": 4,
+      "seconds": 4.139586568000013
+    },
+    {
+      "threads": 8,
+      "seconds": 2.909947496000001
+    },
+    {
+      "threads": 2,
+      "seconds": 8.101391852999996
+    },
+    {
+      "threads": 16,
+      "seconds": 2.984494070000011
+    },
+    {
+      "threads": 1,
+      "seconds": 15.298497407000013
+    },
+    {
+      "threads": 32,
+      "seconds": 2.937319494999997
+    },
+    {
+      "threads": 8,
+      "seconds": 2.8922982210000043
+    },
+    {
+      "threads": 16,
+      "seconds": 3.0086489410000183
+    },
+    {
+      "threads": 4,
+      "seconds": 4.125004499999989
+    },
+    {
+      "threads": 32,
+      "seconds": 2.99744714900001
+    },
+    {
+      "threads": 2,
+      "seconds": 8.09546597900001
+    },
+    {
+      "threads": 1,
+      "seconds": 15.299822441999993
+    },
+    {
+      "threads": 16,
+      "seconds": 3.0961025219999954
+    },
+    {
+      "threads": 32,
+      "seconds": 3.009122969999993
+    },
+    {
+      "threads": 8,
+      "seconds": 2.9024213470000007
+    },
+    {
+      "threads": 1,
+      "seconds": 15.305089720000012
+    },
+    {
+      "threads": 4,
+      "seconds": 4.13159379199999
+    },
+    {
+      "threads": 2,
+      "seconds": 8.094330582999987
+    },
+    {
+      "threads": 32,
+      "seconds": 3.00132091399999
+    },
+    {
+      "threads": 1,
+      "seconds": 15.198749610000021
+    },
+    {
+      "threads": 16,
+      "seconds": 3.054036668000009
+    },
+    {
+      "threads": 2,
+      "seconds": 8.074849796000024
+    },
+    {
+      "threads": 8,
+      "seconds": 2.8951128610000296
+    },
+    {
+      "threads": 4,
+      "seconds": 4.120754567000006
+    }
+  ],
+  "medians_seconds": {
+    "1": 15.302456081000003,
+    "2": 8.098182849000004,
+    "4": 4.131345003999996,
+    "8": 2.9041096545000045,
+    "16": 3.046106432500004,
+    "32": 2.9930195990000072
+  },
+  "speedup_by_threads": {
+    "1": 1.0,
+    "2": 1.8896160245245155,
+    "4": 3.703988910677772,
+    "8": 5.269241833650596,
+    "16": 5.02361175490541,
+    "32": 5.112714960541081
+  },
+  "records": 249,
+  "sha256": "0df3e611aaef16b2d8797843cd66cace23f65eaef10e63c64722e33d9d6d74d4",
+  "host": {
+    "instance_type": "c7i.2xlarge",
+    "region": "ap-southeast-2",
+    "processor": "Intel Xeon Platinum 8488C",
+    "cores": 4,
+    "threads_per_core": 2,
+    "os": "Amazon Linux 2023",
+    "build": "CMake Release"
+  }
+}
