@@ -88,3 +88,26 @@ Run `python reactive_balancer.py`. At each 15-minute boundary the controller com
 The experiment retains the seed-7 traces, training forecast, published mixed baseline, and startup and billing rules. For each stress window, three consecutive slots receive additional arrivals sampled from their own request-size distribution. The two validation windows receive 45% and 55% extra arrivals, and the two held-out windows receive 50% and 60%. All policies see identical requests within a comparison. Validation compares six reactive settings (thresholds 1.15, 1.30 and 1.50 with zero or one reserve), selecting the cheapest that passes pooled p95 ≤ 2 seconds. None passed without a reserve. The reserve-only control disables the trigger.
 
 On held-out spikes, reserve alone meets the deadline. Reacting spends another $3.00 and cuts p95 by 399 ms. On ordinary traffic the trigger stays idle, but the reserve costs $12.20 more than the frozen schedule. The frozen schedule's long spike latencies include the accumulated queue. This stress test covers sustained volume increases; output-only spikes may leave the input signal unchanged, and a sudden burst may wait almost 15 minutes plus startup time for additional capacity.
+
+## Longer outputs and queue pressure
+
+Run `python pressure_policy.py` to compare the published input-only controller with an extended controller. Both keep one warm Nvidia reserve, use the same mixed baseline, and make decisions every 15 minutes. Each runs its own queues against identical timestamped requests. Both use the same pooled end-to-end p95 target of 2 seconds.
+
+| Trace | Input only: bill / p95 / within 2 s | Input + output + queue: bill / p95 / within 2 s |
+| --- | --- | --- |
+| Validation, longer outputs | $37.90 / 1.329 s / 98.57% | $46.15 / 1.048 s / 99.24% |
+| Held-out, longer outputs | $37.90 / 1.668 s / 96.87% | $46.90 / 1.043 s / 99.42% |
+| Held-out, higher arrival volume | $40.90 / 0.911 s / 99.81% | $41.65 / 0.855 s / 99.87% |
+| Held-out, ordinary | $37.90 / 0.609 s / 99.95% | $37.90 / 0.609 s / 99.95% |
+
+**Decision rule.** Each boundary compares input rate and completed-output rate over the preceding five minutes with the preceding slot's training means. Output tokens are credited when a response completes. Unfinished response lengths never enter that counter. A rate at least 1.5 times its reference requests one to three extra Nvidia workers using the existing proportional rule. The queue signal requests one extra per four waiting requests (capped at three), counting arrived requests still waiting to start at the boundary, including assignments on draining workers. The controller takes the largest of the three adjustments to avoid counting the same pressure twice. Queue depth can trigger while slow completions mask output demand. It is a point-in-time signal and can also trigger on a transient backlog.
+
+**Paired experiment.** The longer-output scenario preserves every arrival time and input length. Only realized output lengths change, for three successive slots per day. Multipliers are 1.8 and 2.0 on validation days and 1.9 and 2.1 on held-out days. Reference rates come from the original seven training days. Both rules are fixed across validation and held-out scenarios; the queue trigger is an illustrative heuristic. Bills cover two synthetic two-hour windows per row, including startup and drain.
+
+Both policies passed on the longer-output test. The extended policy spent $9.00 more and reduced p95 by 625 ms. It may be worth that premium when deadline misses are costly; the input-only policy already met this benchmark's stated target. Neither controller can react before the next boundary.
+
+**Use it.** Add all three telemetry arguments to the existing recommendation command. Output rates are tokens per second and queue depth is a count of waiting requests. Omitting all three preserves input-only behavior.
+
+```sh
+python reactive_balancer.py recommend --slot 4 --recent-rate 5000 --reference-rate 5000 --threshold 1.5 --reserve 1 --output-rate 1600 --reference-output-rate 800 --queue-depth 8
+```

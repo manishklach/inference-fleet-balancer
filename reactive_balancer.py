@@ -93,6 +93,9 @@ if __name__ == "__main__":
     recommend.add_argument("--reference-rate", required=True, type=float, help="Input tokens/s")
     recommend.add_argument("--threshold", required=True, type=float)
     recommend.add_argument("--reserve", required=True, type=int, choices=(0, 1))
+    recommend.add_argument("--output-rate", type=float)
+    recommend.add_argument("--reference-output-rate", type=float)
+    recommend.add_argument("--queue-depth", type=int)
     args = parser.parse_args()
     if args.command == "recommend":
         import json
@@ -103,6 +106,16 @@ if __name__ == "__main__":
                                  args.threshold, args.reserve)
         except ValueError as exc:
             parser.error(str(exc))
+        signals = (args.output_rate, args.reference_output_rate, args.queue_depth)
+        if any(value is not None for value in signals):
+            if any(value is None for value in signals):
+                parser.error("supply all three output and queue arguments together")
+            from pressure_policy import pressure_target
+            try:
+                n, t = pressure_target(BASE[args.slot], args.recent_rate, args.reference_rate,
+                                       *signals, args.threshold, args.reserve)
+            except ValueError as exc:
+                parser.error(str(exc))
         print(json.dumps({"nvidia": n, "trainium": t}))
     else:
         backtest()

@@ -1,6 +1,7 @@
 """Select fleet schedules by replaying validation requests."""
 from collections import deque
 from dataclasses import dataclass, field
+from heapq import heappop, heappush
 from math import ceil
 from random import Random
 from statistics import mean
@@ -50,9 +51,11 @@ class Worker:
         return max(now, ready) + self.predicted_work - min(elapsed, head_duration)
 
 
-def replay(day, forecast, schedule):
+def replay(day, forecast, schedule, boundary=None):
     workers, latency = [], []
     cost = 0
+
+    completions, starts = [], []
 
     def bill(w, end):
         return CHIPS[w.kind][2] * (max(end, w.actual_free) - w.launch) / 3600
@@ -61,6 +64,19 @@ def replay(day, forecast, schedule):
         now = slot * SLOT
         expected_output = forecast[slot][2]
         n, t = schedule[slot]
+        if boundary is not None and slot:
+            completed_tokens = 0
+            window = boundary.window
+            while completions and completions[0][0] < now:
+                end, tokens = heappop(completions)
+                if end >= now - window:
+                    completed_tokens += tokens
+            while starts and starts[0] <= now:
+                heappop(starts)
+            ingress = sum(inp for offset, inp, _ in day[slot - 1]
+                          if offset >= SLOT - window)
+            n, t = boundary.target(slot, ingress / window, completed_tokens / window,
+                                   len(starts))
         for kind, wanted in enumerate((n, t)):
             # Same scale-down rule for both routers: retire newest first.
             current = [w for w in workers if w.kind == kind]
@@ -86,6 +102,10 @@ def replay(day, forecast, schedule):
             start = max(arrival, w.actual_free)
             p, d, _, _ = CHIPS[w.kind]
             w.actual_free = start + inp / p + actual_out / d
+            if boundary is not None:
+                heappush(completions, (w.actual_free, actual_out))
+                if start > arrival:
+                    heappush(starts, start)
             if not w.pending:
                 w.head_start = max(arrival, w.launch + CHIPS[w.kind][3])
                 w.predicted_work = 0
