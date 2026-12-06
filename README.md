@@ -111,3 +111,26 @@ Both policies passed on the longer-output test. The extended policy spent $9.00 
 ```sh
 python reactive_balancer.py recommend --slot 4 --recent-rate 5000 --reference-rate 5000 --threshold 1.5 --reserve 1 --output-rate 1600 --reference-output-rate 800 --queue-depth 8
 ```
+
+## Validation-tuned output and queue triggers
+
+Run `python pressure_policy.py` to reproduce the search and held-out comparison. The search keeps the published 1.5× input trigger, one warm Nvidia reserve, and 15-minute cadence. It tests all nine combinations of output-rate multiples (1.5, 2.0, 2.5) and waiting requests per extra worker (4, 8, 16). Each candidate must pass pooled p95 ≤ 2 seconds **separately** on ordinary, longer-output, and higher-volume validation traces. Each scenario reuses days 8–9 and the original stress transformations. Among passing candidates, selection minimizes the sum of the three scenario bills, then worst scenario p95, then the numerical thresholds. Test traces are evaluated after selection.
+
+| Output trigger | Validation bill across scenarios | Worst validation p95 |
+| --- | ---: | ---: |
+| 1.5× | $124.95 | 1.048 s |
+| 2.0× | $118.95 | 1.292 s |
+| 2.5× | $115.95 | 1.329 s |
+
+All three queue steps tied for each output trigger. The selected pair is **2.5× output and 4 waiting requests per extra worker**. The queue step is a tie-break choice; validation provides no measured advantage for 4 over 8 or 16. The tuned pair is the cheapest in the tested grid.
+
+| Held-out scenario | Input only: bill / p95 | Published multi-signal: bill / p95 | Tuned multi-signal: bill / p95 |
+| --- | ---: | ---: | ---: |
+| Longer outputs | $37.90 / 1.668 s | $46.90 / 1.043 s | $39.40 / 1.644 s |
+| Higher volume | $40.90 / 0.911 s | $41.65 / 0.855 s | $41.65 / 0.855 s |
+| Ordinary | $37.90 / 0.609 s | $37.90 / 0.609 s | $37.90 / 0.609 s |
+| Sum of scenario bills | $116.70 | $126.45 | $118.95 |
+
+All nine held-out comparisons pass. On longer outputs the tuned policy saves $7.50 versus the published multi-signal policy, with p95 increasing by 601 ms. Input-only remains the least expensive tested baseline across these scenarios. These are alternative synthetic scenarios built from the same two held-out windows; the sum weights each scenario equally and is not a forecast of production spending.
+
+To apply the selected pair, append `--output-trigger 2.5 --queue-step 4` to the multi-signal recommendation command above. Omitting these flags preserves the published behavior.
