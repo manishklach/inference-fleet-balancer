@@ -2,6 +2,29 @@
 
 Choose accelerator counts for each 15-minute slot and measure them against a 2-second end-to-end p95 target. The configurable catalog supports Nvidia, AWS Trainium, AMD, Google TPU, Positron, and additional named ASIC profiles. The original Nvidia/Trainium experiments remain reproducible. The balancer uses historical request replay to price and validate schedules before applying them to held-out traffic.
 
+## What should the fleet run during a multi-turn spike?
+
+On simulated 45-minute output spikes, **cache-aware forecasting and routing at 15% headroom bought the cheaper fleet on all 36 held-out traces**. Both controllers got the same validation traces, six margin choices (0%, 1%, 5%, 10%, 15%, 20%), five-accelerator catalog, and cache-aware router.
+
+| Policy | Selected margin | Validation passes | Fresh seeds meeting 2s spike p95 (95% CI) | Mean bill per trace |
+| --- | ---: | ---: | ---: | ---: |
+| Cache-aware routing | 10% | 6/12 | 21/36 · 58.3% (42.2–72.9%) | $143.12 |
+| Cache-aware routing and forecasting | 15% | 12/12 | 27/36 · 75.0% (58.9–86.2%) | $130.06 |
+
+The combined policy saved **$13.06 per trace** (95% CI $12.53–$13.63), about 9.1%. Ten seeds crossed the latency target in its favor and four crossed in the other direction. The paired gain was **16.7 percentage points** (95% CI −2.8 to +36.1). The cost advantage was consistent. The sample leaves uncertainty about the pass-rate advantage, and nine traces still missed the deadline.
+
+Run `python compare_cache_policies.py` to reproduce the table and inspect each seed's bill, spike p95 and fallback count. Training uses seven synthetic multi-turn windows. Validation (seeds 601–612) excludes margins with infeasible targets, maximizes deadline passes, then breaks ties by mean bill. Both settings freeze before test seeds 801–836. Each seed replays four two-hour windows with a 2.06× output-length spike at different start times. The deadline applies to the pooled p95 of spike arrivals. The bill covers all eight simulated hours. Pass-rate intervals use Wilson. Paired differences use 10,000 whole-seed bootstrap draws.
+
+### What happens when the catalog runs out?
+
+Seed 824 exposed the cost of holding the old fleet when the requested capacity exceeded the catalog. Holding it for one boundary produced a **15.671s spike p95** and a $125.29 bill. Requesting all available instances at that boundary brought p95 down to **1.554s** for $132.75. The fallback still pays for startup and retries ordinary allocation at the next boundary. This is a diagnostic replay on the seed that motivated the change.
+
+With the policy frozen at 15%, a separate test on seeds 901–936 triggered the fallback once. On seed 917 it cut spike p95 from 2.698s to 1.636s for an extra $6.14. The other 35 traces were identical. Overall, holding passed 28/36 (77.8%, Wilson 95% CI 61.9–88.3%); requesting the catalog maximum passed 29/36 (80.6%, 65.0–90.2%). Mean bills were $130.18 and $130.35. That is one recovered trace, an average premium of $0.17 (paired 95% CI $0.00–$0.51), and seven misses with either fallback. One fresh activation gives limited evidence about behavior under sustained shortages.
+
+Run `python compare_cache_policies.py --fallback` for the independent fallback comparison. Both experiments run locally with the Python standard library. The [per-seed replay results](docs/cache-policy-results.txt) include the outliers and fallback counts.
+
+### Explore the project
+
 [Read the illustrated guide](docs/balancer-guide.md) for the selection diagram, a worked routing example, a startup timeline, and a breakdown of the advantages and disadvantages.
 
 [Multi-turn cache experiment](#multi-turn-prefix-caching-forecast-and-routing-ablation): compare baseline, cache-aware forecasting, cache-aware routing, and both on the same conversation traces.

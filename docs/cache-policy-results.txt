@@ -1,0 +1,80 @@
+Equal tuning: routing only | combined
+('routing', 10): 6/12 validation passes, $142.99
+('both', 15): 12/12 validation passes, $130.09
+801: $140.01, 1.840s, 0 fallbacks | $128.91, 1.518s, 0 fallbacks
+802: $141.44, 2.149s, 0 fallbacks | $129.18, 1.759s, 0 fallbacks
+803: $142.91, 1.794s, 0 fallbacks | $131.07, 1.878s, 0 fallbacks
+804: $145.10, 1.899s, 0 fallbacks | $129.58, 1.492s, 0 fallbacks
+805: $140.45, 2.066s, 0 fallbacks | $128.30, 1.559s, 0 fallbacks
+806: $143.03, 2.005s, 0 fallbacks | $131.07, 1.525s, 0 fallbacks
+807: $144.15, 1.865s, 0 fallbacks | $131.20, 1.567s, 0 fallbacks
+808: $142.86, 2.257s, 0 fallbacks | $129.95, 2.062s, 0 fallbacks
+809: $142.64, 1.735s, 0 fallbacks | $129.26, 1.419s, 0 fallbacks
+810: $143.74, 2.089s, 0 fallbacks | $133.12, 1.772s, 0 fallbacks
+811: $141.12, 1.886s, 0 fallbacks | $129.46, 2.169s, 0 fallbacks
+812: $145.31, 1.995s, 0 fallbacks | $132.52, 1.636s, 0 fallbacks
+813: $142.40, 2.527s, 0 fallbacks | $131.61, 2.089s, 0 fallbacks
+814: $142.35, 1.848s, 0 fallbacks | $130.60, 2.054s, 0 fallbacks
+815: $145.07, 1.848s, 0 fallbacks | $130.31, 1.719s, 0 fallbacks
+816: $143.86, 1.951s, 0 fallbacks | $130.18, 1.544s, 0 fallbacks
+817: $144.90, 1.956s, 0 fallbacks | $130.78, 1.592s, 0 fallbacks
+818: $144.23, 1.973s, 0 fallbacks | $130.20, 1.890s, 0 fallbacks
+819: $144.92, 2.100s, 0 fallbacks | $129.13, 2.398s, 0 fallbacks
+820: $140.15, 1.933s, 0 fallbacks | $127.57, 1.932s, 0 fallbacks
+821: $144.74, 2.019s, 0 fallbacks | $131.26, 1.525s, 0 fallbacks
+822: $140.83, 1.995s, 0 fallbacks | $128.92, 1.689s, 0 fallbacks
+823: $141.14, 1.998s, 0 fallbacks | $128.49, 2.031s, 0 fallbacks
+824: $144.09, 1.940s, 0 fallbacks | $125.29, 15.671s, 1 fallbacks
+825: $143.00, 2.347s, 0 fallbacks | $129.94, 1.739s, 0 fallbacks
+826: $145.15, 2.016s, 0 fallbacks | $130.77, 2.159s, 0 fallbacks
+827: $141.58, 2.101s, 0 fallbacks | $129.30, 2.302s, 0 fallbacks
+828: $143.21, 1.963s, 0 fallbacks | $130.56, 1.631s, 0 fallbacks
+829: $144.92, 1.859s, 0 fallbacks | $132.96, 1.498s, 0 fallbacks
+830: $143.41, 1.760s, 0 fallbacks | $129.81, 1.683s, 0 fallbacks
+831: $143.55, 2.046s, 0 fallbacks | $132.21, 1.712s, 0 fallbacks
+832: $144.15, 2.057s, 0 fallbacks | $129.91, 1.652s, 0 fallbacks
+833: $141.91, 2.184s, 0 fallbacks | $129.96, 1.648s, 0 fallbacks
+834: $141.52, 1.745s, 0 fallbacks | $130.77, 1.661s, 0 fallbacks
+835: $143.52, 1.891s, 0 fallbacks | $128.90, 1.740s, 0 fallbacks
+836: $144.79, 2.050s, 0 fallbacks | $129.13, 1.742s, 0 fallbacks
+| 45 min, 2.06x | 58.3% [42.2%, 72.9%] | 75.0% [58.9%, 86.2%] | +16.7 [-2.8, +36.1] | 10 / 4 | $143.12 / $130.06 | -13.06 [-13.63, -12.53] |
+
+Frozen 15% margin: hold last | request catalog maximum
+Per-seed columns: ('both', 15) ('catalog-max', 15)
+901: $131.85, 1.525s, 0 fallbacks | $131.85, 1.525s, 0 fallbacks
+902: $131.50, 1.478s, 0 fallbacks | $131.50, 1.478s, 0 fallbacks
+903: $131.06, 1.954s, 0 fallbacks | $131.06, 1.954s, 0 fallbacks
+904: $130.09, 2.168s, 0 fallbacks | $130.09, 2.168s, 0 fallbacks
+905: $129.45, 1.907s, 0 fallbacks | $129.45, 1.907s, 0 fallbacks
+906: $127.27, 1.460s, 0 fallbacks | $127.27, 1.460s, 0 fallbacks
+907: $130.19, 2.147s, 0 fallbacks | $130.19, 2.147s, 0 fallbacks
+908: $132.32, 1.634s, 0 fallbacks | $132.32, 1.634s, 0 fallbacks
+909: $128.77, 1.926s, 0 fallbacks | $128.77, 1.926s, 0 fallbacks
+910: $130.02, 1.658s, 0 fallbacks | $130.02, 1.658s, 0 fallbacks
+911: $129.37, 1.976s, 0 fallbacks | $129.37, 1.976s, 0 fallbacks
+912: $132.51, 1.788s, 0 fallbacks | $132.51, 1.788s, 0 fallbacks
+913: $129.35, 1.858s, 0 fallbacks | $129.35, 1.858s, 0 fallbacks
+914: $127.86, 1.603s, 0 fallbacks | $127.86, 1.603s, 0 fallbacks
+915: $130.55, 1.562s, 0 fallbacks | $130.55, 1.562s, 0 fallbacks
+916: $131.40, 2.164s, 0 fallbacks | $131.40, 2.164s, 0 fallbacks
+917: $125.61, 2.698s, 1 fallbacks | $131.75, 1.636s, 1 fallbacks
+918: $128.61, 1.554s, 0 fallbacks | $128.61, 1.554s, 0 fallbacks
+919: $129.51, 1.717s, 0 fallbacks | $129.51, 1.717s, 0 fallbacks
+920: $131.13, 1.751s, 0 fallbacks | $131.13, 1.751s, 0 fallbacks
+921: $130.56, 1.749s, 0 fallbacks | $130.56, 1.749s, 0 fallbacks
+922: $132.13, 1.769s, 0 fallbacks | $132.13, 1.769s, 0 fallbacks
+923: $130.91, 2.101s, 0 fallbacks | $130.91, 2.101s, 0 fallbacks
+924: $127.94, 1.624s, 0 fallbacks | $127.94, 1.624s, 0 fallbacks
+925: $131.70, 2.003s, 0 fallbacks | $131.70, 2.003s, 0 fallbacks
+926: $127.48, 1.766s, 0 fallbacks | $127.48, 1.766s, 0 fallbacks
+927: $130.86, 1.779s, 0 fallbacks | $130.86, 1.779s, 0 fallbacks
+928: $132.58, 1.748s, 0 fallbacks | $132.58, 1.748s, 0 fallbacks
+929: $129.85, 2.840s, 0 fallbacks | $129.85, 2.840s, 0 fallbacks
+930: $131.77, 1.910s, 0 fallbacks | $131.77, 1.910s, 0 fallbacks
+931: $130.11, 1.541s, 0 fallbacks | $130.11, 1.541s, 0 fallbacks
+932: $131.29, 1.592s, 0 fallbacks | $131.29, 1.592s, 0 fallbacks
+933: $127.20, 1.848s, 0 fallbacks | $127.20, 1.848s, 0 fallbacks
+934: $130.22, 1.484s, 0 fallbacks | $130.22, 1.484s, 0 fallbacks
+935: $133.59, 2.097s, 0 fallbacks | $133.59, 2.097s, 0 fallbacks
+936: $129.78, 1.637s, 0 fallbacks | $129.78, 1.637s, 0 fallbacks
+| 45 min, 2.06x | 77.8% [61.9%, 88.3%] | 80.6% [65.0%, 90.2%] | +2.8 [+0.0, +8.3] | 1 / 0 | $130.18 / $130.35 | +0.17 [+0.00, +0.51] |

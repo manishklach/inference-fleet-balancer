@@ -19,9 +19,10 @@ from queue_replay_example import SLOT, replay
 from reactive_balancer import BASE
 
 
-class HoldLastTarget:
-    """Keep the last deployable target when a catalog-constrained request fails."""
-    def __init__(self, controller, initial):
+class CatalogFallback:
+    """Hold the last target or use a configured fleet at a catalog limit."""
+    def __init__(self, controller, initial, fallback_counts=None):
+        self.fallback_counts = fallback_counts
         self.controller = controller
         self.last = initial
         self.failures = 0
@@ -36,6 +37,8 @@ class HoldLastTarget:
             if str(error) != "Catalog limits cannot cover the requested capacity":
                 raise
             self.failures += 1
+            if self.fallback_counts is not None:
+                self.last = self.fallback_counts
         return self.last
 
 
@@ -58,7 +61,8 @@ def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False)
             for day, start in traces:
                 policy = controller(forecast, rates, (1.5, 1.9, 4), arm)
                 if hold_last:
-                    policy = HoldLastTarget(policy, initial[0])
+                    fallback = arm.max_counts if name == "catalog-max" else None
+                    policy = CatalogFallback(policy, initial[0], fallback)
                 def observe(slot, offset, kind, wait, service):
                     phase = slot - start
                     if 0 <= phase < 3:
@@ -86,14 +90,19 @@ def simulate(seed, arms, forecast, rates, pool, diagnose=False, hold_last=False)
     return results
 
 
-def main():
+def trained_replay():
+    """Calibrate both comparisons on the same seven training traces."""
     rng = Random(7)
     train = [sessions(rng) for _ in range(7)]
     forecast = fit_forecast(train)
     rates = [mean(len(d[i]) for d in train)/SLOT for i in range(len(BASE))]
     catalog = json.loads(Path(__file__).with_name("example_accelerators.json").read_text())
     pool = LatencyPool(catalog, training_jobs=[job for d in train for slot in d for job in slot])
-    run = partial(simulate, forecast=forecast, rates=rates, pool=pool)
+    return partial(simulate, forecast=forecast, rates=rates, pool=pool)
+
+
+def main():
+    run = trained_replay()
     grid = [('both', m) for m in (1, 5, 10, 15, 20, 25, 30, 40, 50, 65, 80, 100)]
     with ProcessPoolExecutor(max_workers=4) as workers:
         validation = list(workers.map(partial(run, arms=grid), range(601, 613)))

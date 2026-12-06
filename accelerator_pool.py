@@ -29,6 +29,7 @@ class AcceleratorPool:
                 raise ValueError(f"Invalid instance limit for {name}")
             self.chips.append(rates)
             limits.append(range(limit + 1))
+        self.max_counts = tuple(limit.stop - 1 for limit in limits)
         self.options = sorted((sum(n * chip[2] for n, chip in zip(counts, self.chips)), counts)
                               for counts in product(*limits) if any(counts))
         if not self.options:
