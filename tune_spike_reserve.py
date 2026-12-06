@@ -26,11 +26,25 @@ def startup_diagnostic(workers, run, misses, current, diagnose=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     cases = parser.add_mutually_exclusive_group()
+    cases.add_argument("--reserve35", action="store_true", help="Diagnose the eight 35% reserve misses")
     cases.add_argument("--extreme", action="store_true", help="Investigate the 45-minute 2.50x stress case")
     cases.add_argument("--strong", action="store_true", help="Investigate the 45-minute 2.30x stress case")
     args = parser.parse_args()
     archived = {}
-    if args.strong or args.extreme:
+    if args.reserve35:
+        factor, margin, margins = 2.50, 35, (35, 38, 40, 45, 50, 60)
+        validation, test = range(1801, 1825), range(1901, 1949)
+        archive = Path(__file__).with_name("docs") / "extreme-reserve-results.txt"
+        for line in archive.read_text().splitlines():
+            fields = line.split()
+            if len(fields) == 9 and fields[0].isdigit() and fields[-1] == "fallbacks":
+                p95 = float(fields[6].removesuffix("s"))
+                if p95 > 2:
+                    archived[int(fields[0])] = p95
+        misses = sorted(archived)
+        if len(misses) != 8:
+            raise ValueError("Expected eight archived misses")
+    elif args.strong or args.extreme:
         if args.extreme:
             factor, margin, margins = 2.50, 30, (30, 35, 40, 45, 50, 60)
             validation, test = range(1601, 1617), range(1701, 1749)
@@ -59,7 +73,8 @@ def main():
         totals = Counter()
         for seed, row in zip(misses, rows):
             _, p95, counts = row[current]
-            if archived and p95 != archived[seed]:
+            published_precision = round(p95, 3) if args.reserve35 else p95
+            if archived and published_precision != archived[seed]:
                 raise ValueError(f'Replay differs from published p95 on seed {seed}')
             totals.update(counts)
             print(seed, round(p95, 3), "fallbacks", counts["infeasible"],

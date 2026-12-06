@@ -1,0 +1,77 @@
+1710 2.095 fallbacks 10 late by phase [2764, 1090, 414]
+1712 2.085 fallbacks 10 late by phase [3069, 843, 371]
+1713 2.162 fallbacks 12 late by phase [2782, 1478, 408]
+1720 2.037 fallbacks 9 late by phase [3028, 631, 401]
+1731 2.009 fallbacks 9 late by phase [2425, 1131, 419]
+1735 2.033 fallbacks 10 late by phase [2469, 1221, 412]
+1736 2.121 fallbacks 10 late by phase [2731, 1249, 447]
+1747 2.424 fallbacks 8 late by phase [3289, 1549, 443]
+phase 1 {'requests': 207806, 'late': 22557, 'queue-dependent': 19986, 'wait': 101619.69665714623, 'service': 119332.21438306177}
+phase 2 {'requests': 217471, 'late': 9192, 'queue-dependent': 7307, 'wait': 43522.4509554886, 'service': 107168.69238386679}
+phase 3 {'requests': 203210, 'late': 3315, 'queue-dependent': 1601, 'wait': 17182.498742623542, 'service': 98966.27646069818}
+instant startup 1710 1.647s
+instant startup 1712 1.654s
+instant startup 1713 1.762s
+instant startup 1720 1.637s
+instant startup 1731 1.638s
+instant startup 1735 1.704s
+instant startup 1736 1.800s
+instant startup 1747 1.660s
+validation ('catalog-max', 35) 17 180.53622087905546
+validation ('catalog-max', 38) 23 183.4792980580528
+validation ('catalog-max', 40) 23 185.46862480455533
+validation ('catalog-max', 45) 24 187.3127770494161
+validation ('catalog-max', 50) 24 197.86536497230063
+validation ('catalog-max', 60) 24 199.40023598970728
+Selected margin 45
+1901 $183.29 1.771s 10 fallbacks $191.01 1.637s 12 fallbacks
+1902 $174.37 1.643s 8 fallbacks $181.20 1.613s 9 fallbacks
+1903 $183.30 1.904s 10 fallbacks $188.47 1.791s 11 fallbacks
+1904 $177.45 1.861s 8 fallbacks $188.33 1.657s 11 fallbacks
+1905 $182.21 1.982s 10 fallbacks $185.11 1.739s 10 fallbacks
+1906 $180.25 1.858s 9 fallbacks $188.94 1.735s 11 fallbacks
+1907 $184.54 1.843s 11 fallbacks $186.96 1.824s 11 fallbacks
+1908 $180.69 2.101s 10 fallbacks $188.55 1.910s 11 fallbacks
+1909 $179.53 1.813s 9 fallbacks $189.41 1.600s 11 fallbacks
+1910 $184.93 1.958s 11 fallbacks $187.44 1.676s 11 fallbacks
+1911 $181.88 1.762s 10 fallbacks $186.95 1.714s 11 fallbacks
+1912 $184.35 1.665s 11 fallbacks $187.43 1.602s 11 fallbacks
+1913 $175.49 1.780s 8 fallbacks $184.83 1.633s 10 fallbacks
+1914 $174.52 1.792s 8 fallbacks $187.18 1.633s 11 fallbacks
+1915 $184.00 1.964s 11 fallbacks $187.88 1.773s 11 fallbacks
+1916 $184.14 2.091s 11 fallbacks $186.83 1.910s 11 fallbacks
+1917 $178.46 1.768s 9 fallbacks $187.43 1.696s 11 fallbacks
+1918 $178.17 2.365s 9 fallbacks $184.36 1.815s 10 fallbacks
+1919 $181.14 1.689s 10 fallbacks $189.04 1.560s 11 fallbacks
+1920 $180.83 2.079s 10 fallbacks $187.15 1.864s 11 fallbacks
+1921 $177.28 1.756s 9 fallbacks $183.03 1.699s 9 fallbacks
+1922 $180.02 1.750s 10 fallbacks $184.24 1.545s 10 fallbacks
+1923 $176.32 2.112s 9 fallbacks $185.13 1.754s 10 fallbacks
+1924 $181.38 1.851s 10 fallbacks $188.43 1.724s 11 fallbacks
+1925 $177.88 1.795s 9 fallbacks $185.12 1.628s 10 fallbacks
+1926 $173.42 1.847s 8 fallbacks $182.09 1.703s 9 fallbacks
+1927 $177.74 1.931s 9 fallbacks $184.65 1.731s 9 fallbacks
+1928 $180.57 1.688s 9 fallbacks $188.01 1.621s 11 fallbacks
+1929 $172.95 1.869s 8 fallbacks $180.11 1.752s 8 fallbacks
+1930 $183.38 2.166s 10 fallbacks $189.53 1.852s 11 fallbacks
+1931 $184.00 1.894s 11 fallbacks $186.54 1.763s 11 fallbacks
+1932 $175.17 2.017s 8 fallbacks $184.32 1.801s 10 fallbacks
+1933 $182.83 1.670s 10 fallbacks $187.53 1.603s 11 fallbacks
+1934 $180.12 2.008s 9 fallbacks $189.53 1.751s 11 fallbacks
+1935 $180.99 1.835s 9 fallbacks $188.15 1.733s 11 fallbacks
+1936 $176.08 1.964s 8 fallbacks $185.96 1.641s 10 fallbacks
+1937 $172.94 2.303s 8 fallbacks $179.99 1.734s 8 fallbacks
+1938 $180.22 1.708s 9 fallbacks $184.44 1.669s 9 fallbacks
+1939 $184.82 1.661s 10 fallbacks $192.25 1.562s 12 fallbacks
+1940 $179.65 1.866s 10 fallbacks $185.10 1.672s 10 fallbacks
+1941 $179.08 1.823s 9 fallbacks $189.19 1.619s 11 fallbacks
+1942 $186.79 1.879s 11 fallbacks $191.46 1.881s 12 fallbacks
+1943 $179.42 1.739s 9 fallbacks $186.84 1.587s 10 fallbacks
+1944 $180.25 2.022s 10 fallbacks $186.65 1.804s 11 fallbacks
+1945 $176.89 1.904s 8 fallbacks $185.77 1.646s 9 fallbacks
+1946 $183.29 1.775s 10 fallbacks $193.14 1.666s 12 fallbacks
+1947 $180.52 1.806s 10 fallbacks $188.63 1.640s 11 fallbacks
+1948 $181.60 2.097s 10 fallbacks $189.14 1.874s 11 fallbacks
+('catalog-max', 35) mean bill 95% CI 178.96604634059858 180.9352631608023
+('catalog-max', 45) mean bill 95% CI 186.04882261314773 187.63185254117943
+| 45 min, 2.50x | 77.1% [63.5%, 86.7%] | 100.0% [92.6%, 100.0%] | +22.9 [+12.5, +35.4] | 11 / 0 | $179.98 / $186.86 | +6.88 [+6.19, +7.57] |

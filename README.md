@@ -2,6 +2,23 @@
 
 Choose accelerator counts for each 15-minute slot and measure them against a 2-second end-to-end p95 target. The configurable catalog supports Nvidia, AWS Trainium, AMD, Google TPU, Positron, and additional named ASIC profiles. The original Nvidia/Trainium experiments remain reproducible. The balancer uses historical request replay to price and validate schedules before applying them to held-out traffic.
 
+[Research retrospective](innovation-research-breakthroughs.md) · [From token forecasts to fleet decisions](docs/blog/from-tokens-to-fleets.md) · [The minutes before a worker is ready](docs/blog/the-startup-window.md) · [Deployment guide](docs/how-to.md)
+
+## How a fleet decision reaches a request
+
+```mermaid
+flowchart LR
+    T["Recent arrivals, completions, queue depth and uncached tokens"] --> F["Forecast next slot"]
+    F --> A["Price feasible worker counts using latency vs load and reserve"]
+    A --> W["Launch, warm up or retire workers"]
+    W --> R["Route by estimated finish time and local prefix cache"]
+    R --> T
+```
+
+Every 15 minutes the planner chooses counts. Between boundaries, the router chooses a worker for each request. The following graph shows the share of 48 fresh seeds meeting the deadline on paired replays. The curves use illustrative hardware profiles and prices. [Bills, intervals and trace-level outcomes](#when-does-30-reserve-earn-its-premium)
+
+![17% and 30% reserves both pass under lighter load; their pass rates diverge as responses lengthen](docs/figures/reserve-sweep.png)
+
 ## What should the fleet run during a multi-turn spike?
 
 On simulated 45-minute output spikes, **cache-aware forecasting and routing at 15% headroom bought the cheaper fleet on all 36 held-out traces**. Both controllers got the same validation traces, six margin choices (0%, 1%, 5%, 10%, 15%, 20%), five-accelerator catalog, and cache-aware router.
@@ -139,6 +156,33 @@ Replaying the 30% policy with instantaneous startup brought **22 of 23 seeds** u
 The 35% reserve recovered 16 passes, lost zero and still missed eight seeds. The paired gain was **33.3 percentage points** (95% CI +20.8 to +47.9) at **$3.38 extra per trace** (95% CI $2.96–$3.78), about 1.9%. Each seed pools spike arrivals across four two-hour windows with staggered spike starts. The bill covers all eight hours. Pass-rate intervals use Wilson; bill means and paired differences use 10,000 whole-seed bootstrap draws from unrounded measurements. This comparison covers the 45-minute, 2.50× scenario.
 
 Reproduce with `python tune_spike_reserve.py --extreme`. [Per-seed diagnosis, validation and held-out results](docs/extreme-reserve-results.txt)
+
+### The eight misses at 35% reserve
+
+All eight archived failures reproduced to the published millisecond. Every failed seed had its largest number of late arrivals in the first 15 minutes. Of 35,064 late arrivals across the eight seeds, 22,557 arrived in that first interval and 28,894 had service times at or below two seconds. The figure uses all arrivals in each phase as its denominator.
+
+![Late arrivals were most frequent early in the spike, and queue time pushed most of them over two seconds](docs/figures/missed-phases.png)
+
+Each trace requested the catalog maximum at 8–12 boundaries across its four windows. With the same 35% policy and instant startup, all eight passed (spike p95 1.637–1.800s, originally 2.009–2.424s). The counterfactual includes subsequent changes to dispatch, queues and fleet decisions. It shows the effect of readiness in the replay; it does not assign a boot delay to each late request.
+
+```mermaid
+flowchart LR
+    D["Diagnose 8 archived misses"] --> V["24 separate validation seeds: 1801–1824"]
+    V --> S["Freeze lowest-cost margin among highest pass counts"]
+    S --> H["48 fresh paired seeds: 1901–1948"]
+    H --> B["Score spike arrivals; bill full eight hours"]
+```
+
+The grid tested 35%, 38%, 40%, 45%, 50% and 60% fixed reserve. Validation passes were 17, 23, 23, 24, 24 and 24 out of 24 respectively. **45%** was the cheapest setting that passed all 24 ($187.31 per trace). Operational comparisons retain normal startup, the cache-aware forecast and router, the same catalog fallback and 15-minute decisions.
+
+| Frozen reserve | Fresh traces meeting 2s spike p95 (Wilson 95% CI) | Mean eight-hour bill (95% CI) |
+| --- | ---: | ---: |
+| Current 35% | 37/48 · 77.1% (63.5–86.7%) | $179.98 ($178.97–$180.94) |
+| Selected 45% | 48/48 · 100% (92.6–100%) | $186.86 ($186.05–$187.63) |
+
+The selected policy recovered 11 passes and lost zero. The paired gain was **22.9 percentage points** (95% CI +12.5 to +35.4) at **$6.88 extra per trace** (95% CI $6.19–$7.57), about 3.8%. Each seed pools spike-arrival p95 across four two-hour windows. Mean bill intervals and paired differences use 10,000 whole-seed bootstrap draws. The 48/48 result applies to this synthetic scenario, with a lower confidence bound of 92.6%.
+
+Reproduce with `python tune_spike_reserve.py --reserve35`. Regenerate the README plots with `python docs/figures/plot_results.py` (Matplotlib). [Per-seed diagnosis, validation and fresh results](docs/reserve35-results.txt)
 
 ### Explore the project
 
