@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.19)
 project(inference_fleet_balancer LANGUAGES CXX)
 add_executable(fleet-backtest native/main.cpp native/study.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(fleet-backtest PRIVATE Threads::Threads)
 target_compile_features(fleet-backtest PRIVATE cxx_std_17)
 if(MSVC)
     target_compile_options(fleet-backtest PRIVATE /fp:strict)
@@ -12,6 +14,8 @@ include(CTest)
 if(BUILD_TESTING)
     add_test(NAME standalone-golden COMMAND ${CMAKE_COMMAND}
         -DEXE=$<TARGET_FILE:fleet-backtest> -P ${CMAKE_CURRENT_SOURCE_DIR}/native/golden.cmake)
+    add_test(NAME full-study-parity COMMAND ${CMAKE_COMMAND}
+        -DEXE=$<TARGET_FILE:fleet-backtest> -P ${CMAKE_CURRENT_SOURCE_DIR}/native/study_parity.cmake)
     add_test(NAME reject-invalid-seed COMMAND fleet-backtest --seed -1)
     set_tests_properties(reject-invalid-seed PROPERTIES WILL_FAIL TRUE)
 endif()

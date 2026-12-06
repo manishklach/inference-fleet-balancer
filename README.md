@@ -17,7 +17,22 @@ With Visual Studio on Windows, run `build\standalone\Release\fleet-backtest.exe 
 
 **Study reproduction.** On 24 validation seeds, 45% was the cheapest reserve to pass all 24. On the 48 held-out seeds, it passed 48/48 (95% Wilson CI 92.6–100%) versus 37/48 for 35% (63.5–86.7%). The paired gain was 22.9 percentage points (95% bootstrap CI 12.5–35.4) for an extra simulated $6.88 per seed ($6.19–$7.57). All 96 held-out bill, spike p95 and fallback-count records match the archived study at its published precision. [Standalone study output](docs/standalone-reserve-study.jsonl) · [Archived reference](docs/reserve35-results.txt)
 
-**Performance on identical traffic.** Each build ran seed 1901 with the 35% and 45% policies on the same Ryzen 3 5300U CPU (Windows x64, CPython 3.11.9, MSVC Release). The table gives median single-thread wall time over six trials per build, using each of the six execution orders once. Timing excludes process launch, imports, compilation and the separate audit. Replay time is included in backtest time.
+### Parallel performance across the full study
+
+Use `fleet-backtest --study --threads 4` to run four seeds at a time, or `--threads 1` for a serial baseline. By default the executable uses the reported logical CPU count, capped at the number of seeds in the cohort. Custom `--seeds` runs also accept `--threads`. Binary request audits use one worker to preserve trace order. Each active seed holds its own traffic and replay state, so increasing the worker count also increases memory use.
+
+The benchmark timed the **entire process** on a four-core, eight-logical-processor AMD Ryzen 3 5300U (Windows x64, MSVC Release). Each run trained and calibrated once, evaluated six margins on 24 validation seeds, froze the winner, compared two policies on 48 held-out seeds, and computed bootstrap and Wilson intervals. Four paired trials alternated which configuration ran first. Times include startup, training, both cohorts, resampling and writing the detailed JSON lines.
+
+| Workers | Median full-study wall time | Speedup |
+| ---: | ---: | ---: |
+| 1 | 20.41 s | 1.00× |
+| 4 | 6.71 s | 3.04× |
+
+**Exact parity.** All eight runs produced byte-identical detailed output. That covers all 144 validation and 96 held-out seed-policy records (bill, spike p95 and fallback count), plus all nine summary records, including selection, resampling counts and confidence intervals. Workers share the fitted model read-only, and the program aggregates in seed order after each cohort finishes. Add `--details` to inspect individual validation scores. To repeat the timing and byte comparison, run `python benchmark_study.py PATH_TO_EXECUTABLE 4`. CTest also checks full serial/parallel parity using only the standalone executable and CMake. [Per-run timings and output digest](docs/parallel-study-benchmark.json)
+
+### Single-seed performance across implementations
+
+Each build ran seed 1901 with the 35% and 45% policies on the same Ryzen 3 5300U CPU (Windows x64, CPython 3.11.9, MSVC Release). The table gives median single-thread wall time over six trials per build, using each of the six execution orders once. Timing excludes process launch, imports, compilation and the separate audit. Replay time is included in backtest time.
 
 | Median elapsed time | Python | Cython/C++ extension | Standalone C++ | Speedup vs Python | Speedup vs extension |
 | --- | ---: | ---: | ---: | ---: | ---: |

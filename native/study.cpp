@@ -1,4 +1,5 @@
 #include "backtest.hpp"
+#include "parallel.hpp"
 #include <iostream>
 #include <numeric>
 
@@ -6,29 +7,36 @@ namespace fleet {
 namespace {
 struct Score {
     double bill, p95;
+    int fallbacks;
     bool passes() const { return p95 <= 2.; }
 };
 using Cohort = std::vector<std::vector<Score>>;
 
 Cohort evaluate(const Model &model, unsigned first, unsigned count, const std::vector<int> &margins,
-                bool print_seeds) {
-    Cohort cohort;
-    for (unsigned seed = first; seed < first + count; ++seed) {
+                unsigned threads, bool print_seeds) {
+    Cohort cohort(count);
+    for_each_seed(count, threads, [&](unsigned index) {
+        unsigned seed = first + index;
         TraceRandom rng(seed);
         std::array<Day, 4> days;
         for (int i = 0; i < 4; ++i)
             days[i] = sessions(rng, i + 1);
-        std::vector<Score> row;
+        auto &row = cohort[index];
         for (auto margin : margins) {
             Result r;
             for (int i = 0; i < 4; ++i)
                 replay(days[i], i + 1, 3, model, margin / 100., r, nullptr);
-            row.push_back({r.cost, r.p95()});
-            if (print_seeds)
-                std::cout << "{\"seed\":" << seed << ",\"margin\":" << margin << ",\"bill\":" << r.cost
-                          << ",\"p95\":" << row.back().p95 << ",\"fallbacks\":" << r.fallbacks << "}\n";
+            row.push_back({r.cost, r.p95(), r.fallbacks});
         }
-        cohort.push_back(std::move(row));
+    });
+    if (print_seeds) {
+        for (unsigned i = 0; i < count; ++i)
+            for (size_t m = 0; m < margins.size(); ++m) {
+                const auto &r = cohort[i][m];
+                std::cout << "{\"seed\":" << first + i << ",\"margin\":" << margins[m]
+                          << ",\"bill\":" << r.bill << ",\"p95\":" << r.p95
+                          << ",\"fallbacks\":" << r.fallbacks << "}\n";
+            }
     }
     return cohort;
 }
@@ -62,9 +70,9 @@ std::pair<double, double> wilson(int passes, int n) {
 }
 } // namespace
 
-void reserve_study(const Model &model) {
+void reserve_study(const Model &model, unsigned threads, bool details) {
     const std::vector<int> grid = {35, 38, 40, 45, 50, 60};
-    auto validation = evaluate(model, 1801, 24, grid, false);
+    auto validation = evaluate(model, 1801, 24, grid, threads, details);
     std::vector<size_t> indices(validation.size());
     std::iota(indices.begin(), indices.end(), 0);
     auto chosen = select_margin(validation, indices, grid, true);
@@ -78,7 +86,7 @@ void reserve_study(const Model &model) {
     for (size_t m = 0; m < grid.size(); ++m)
         if (winners[m])
             std::cout << "{\"resampled_margin\":" << grid[m] << ",\"wins\":" << winners[m] << "}\n";
-    auto test = evaluate(model, 1901, 48, {35, grid[chosen]}, true);
+    auto test = evaluate(model, 1901, 48, {35, grid[chosen]}, threads, true);
     // Bootstrap whole paired seeds. Columns are both bills, incremental bill and pass gain.
     using Metrics = std::array<double, 4>;
     std::vector<Metrics> records;
