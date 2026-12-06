@@ -1,6 +1,6 @@
 # Experiment ledger
 
-Run from a checkout with Python 3.11. The code owns the frozen scenario parameters; the catalog is [example_accelerators.json](../example_accelerators.json). Charts and full historical tables live in the [results archive](../EXPERIMENTS.md). A seed identifies a traffic stream, so repeated spike strengths on the same seed are paired observations.
+Run the historical Python commands from a checkout with Python 3.11. For the standalone reproduction of the multi-turn reserve study, see the [C++ build, results and three-way benchmark](../README.md#standalone-c-backtest). The code owns the frozen scenario parameters; the catalog is [example_accelerators.json](../example_accelerators.json). Charts and full historical tables live in the [results archive](../EXPERIMENTS.md). A seed identifies a traffic stream, so repeated spike strengths on the same seed are paired observations.
 
 | Question | Command after `python` | Split or frozen comparison | Evidence |
 | --- | --- | --- | --- |

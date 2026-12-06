@@ -1,15 +1,17 @@
 {
+  "EXPERIMENTS.md": "62c482ff6349b2817ca2237d5447f34e47af70d76e02f68073f51cf1190a6905",
   "docs/cache-policy-results.txt": "c8e181a0a341d4640cacbac0d937bea07640f4f4d1f19a6dc64e1e57f8242d60",
   "docs/extreme-reserve-results.txt": "9dee05bc8d0a4a587294b97f03a54f5f57dc5f1dc5a147bc9a0c58d826f2931a",
   "docs/extreme-reserve.csv": "a17e69135415dadbb881209a43d8df8e529bb00429ba06acfcdc6a70c22493d2",
   "docs/multiworker-calibration.txt": "629dd3a75d4ebc96f80fff373363055a91688921c7a490786ca88528d11bea3d",
+  "docs/native-benchmark.json": "6dcb4d368255f758439ea2eca8a17d9acfd73d6bdfb22e6a231ca0efdbb9a674",
   "docs/reserve-stress.csv": "a63494ad513322152c5ffaf51097eb74c93e1667a4740475fad879100497ee66",
   "docs/reserve35-results.txt": "cfb48025bdf38588b8dbc310ece5835a843c9638286a507e739c9d035881e1d7",
   "docs/review-backtest.txt": "b9d911aaa2cdfc5d1f27022f5cf0cfd9f72101a528397c10adec564265cc3a6f",
   "docs/spike-reserve-results.txt": "ba515e99412a86372972ac4d66051c70f17ecc9a63026781a21d620ad1bffb45",
+  "docs/standalone-benchmark.json": "25926a79e9a0fed4af05b6ecb1e3b06ddda34258e93099851c74785e20eb6fa8",
+  "docs/standalone-reserve-study.jsonl": "2342fab03e5218b019cb2cb960df8454b3db5bc3462428909815c51cbddec87a",
   "docs/strong-reserve-results.txt": "31c37d50ebf4302714ecc291613691769115a5ad2b14b2b869033ce308f626b9",
   "docs/strong-reserve-stress.csv": "921446f573820fe326f51342ed1bce96ed1ad152a4e97c83664f7d96fa10b056",
-  "example_accelerators.json": "3705056fc2a408a2302ef910b12eb7772f0cadaa14eac298056d22ddc8f3ab71",
-  "EXPERIMENTS.md": "62c482ff6349b2817ca2237d5447f34e47af70d76e02f68073f51cf1190a6905",
-  "docs/native-benchmark.json": "6dcb4d368255f758439ea2eca8a17d9acfd73d6bdfb22e6a231ca0efdbb9a674"
+  "example_accelerators.json": "3705056fc2a408a2302ef910b12eb7772f0cadaa14eac298056d22ddc8f3ab71"
 }

@@ -10,6 +10,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - run: cmake -S . -B build/standalone -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/standalone --config Release
+      - run: ctest --test-dir build/standalone -C Release --output-on-failure
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -21,4 +24,4 @@ jobs:
         env:
           FLEET_BACKEND: cpp
         run: python -c "import os,sys,sysconfig,unittest; sys.path.insert(0,os.getcwd()); sys.path.insert(0,sysconfig.get_path('platlib')); suite=unittest.defaultTestLoader.discover('.'); sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())"
-      - run: python benchmark_native.py --check-only
+      - run: python benchmark_native.py --check-only --standalone ${{ runner.os == 'Windows' && 'build/standalone/Release/fleet-backtest.exe' || 'build/standalone/fleet-backtest' }}

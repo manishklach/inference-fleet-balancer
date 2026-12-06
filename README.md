@@ -1,6 +1,32 @@
 # Inference Fleet Balancer
 
-A CPU-based Python simulator for choosing accelerator counts every 15 minutes and routing each inference request to a worker. It evaluates Nvidia, Trainium, AMD, TPU and Positron profiles against a two-second end-to-end p95 target. The prices, service rates, traffic and startup times are synthetic.
+A CPU-based simulator for choosing accelerator counts every 15 minutes and routing each inference request to a worker. It evaluates Nvidia, Trainium, AMD, TPU and Positron profiles against a two-second end-to-end p95 target. The prices, service rates, traffic and startup times are synthetic.
+
+## Standalone C++ backtest
+
+The complete multi-turn reserve study runs on CPU with a C++17 compiler and CMake 3.19+. The executable generates training and evaluation traffic from seeds, fits the forecast, calibrates the five pools, adjusts capacity every 15 minutes, routes individual requests with prefix caching, and reports spike p95 and the simulated bill. The five synthetic hardware profiles are compiled into this build. Historical experiment drivers and the configurable Python API are still available.
+
+```sh
+cmake -S . -B build/standalone -DCMAKE_BUILD_TYPE=Release
+cmake --build build/standalone --config Release
+ctest --test-dir build/standalone -C Release --output-on-failure
+./build/standalone/fleet-backtest --study
+```
+
+With Visual Studio on Windows, run `build\standalone\Release\fleet-backtest.exe --study` after the same build and test commands. The standalone path requires no interpreter, extension, downloaded trace or GPU. Run the executable without arguments for the seed-1901 benchmark scenario. For a custom cohort, use e.g. `--seed 2001 --seeds 12 --minutes 60 --factor 2.6 --margins 35,45`. Each seed uses four two-hour windows with different spike start times. The bill covers the full windows, while the two-second p95 target applies to requests arriving during the spikes.
+
+**Study reproduction.** On 24 validation seeds, 45% was the cheapest reserve to pass all 24. On the 48 held-out seeds, it passed 48/48 (95% Wilson CI 92.6–100%) versus 37/48 for 35% (63.5–86.7%). The paired gain was 22.9 percentage points (95% bootstrap CI 12.5–35.4) for an extra simulated $6.88 per seed ($6.19–$7.57). All 96 held-out bill, spike p95 and fallback-count records match the archived study at its published precision. [Standalone study output](docs/standalone-reserve-study.jsonl) · [Archived reference](docs/reserve35-results.txt)
+
+**Performance on identical traffic.** Each build ran seed 1901 with the 35% and 45% policies on the same Ryzen 3 5300U CPU (Windows x64, CPython 3.11.9, MSVC Release). The table gives median single-thread wall time over six trials per build, using each of the six execution orders once. Timing excludes process launch, imports, compilation and the separate audit. Replay time is included in backtest time.
+
+| Median elapsed time | Python | Cython/C++ extension | Standalone C++ | Speedup vs Python | Speedup vs extension |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Train and calibrate | 3.343 s | 1.301 s | 0.108 s | 31.04× | 12.08× |
+| Request replay | 6.113 s | 1.879 s | 0.145 s | 42.28× | 13.00× |
+| Backtest including trace generation and scoring | 6.710 s | 2.433 s | 0.179 s | 37.41× | 13.56× |
+| Training plus backtest | 10.078 s | 3.734 s | 0.287 s | 35.16× | 13.03× |
+
+Before timing, the harness compared binary hashes of the generated request inputs and the dispatch results across all three builds. All 342,236 dispatches matched, including accelerator choice, wait, service time, end-to-end latency and each window's bill. On this seed, 35% reserve cost $183.29 at 1.771 s spike p95, and 45% cost $191.01 at 1.637 s. To reproduce the three-way comparison, install the extension with `python -m pip install .`, then run `python benchmark_native.py --standalone PATH_TO_EXECUTABLE`. [Individual timings, hashes and full-precision results](docs/standalone-benchmark.json)
 
 ## Run a comparison
 

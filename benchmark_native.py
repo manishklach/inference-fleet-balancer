@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+from itertools import permutations
 import os
 from pathlib import Path
 import platform
@@ -10,6 +11,7 @@ import struct
 import subprocess
 import sys
 import sysconfig
+from tempfile import TemporaryDirectory
 from time import perf_counter
 
 ROOT = Path(__file__).resolve().parent
@@ -26,12 +28,16 @@ def measure(args):
         raise RuntimeError("Use a clean source checkout and a separate --native-dir")
     original = experiment.replay
     digest = hashlib.sha256()
+    trace_digest = hashlib.sha256()
     replay_seconds = 0.0
     requests = 0
 
     def measured(*pos, **kw):
         nonlocal replay_seconds, requests
         if args.verify:
+            for slot, jobs in enumerate(pos[0]):
+                for job in jobs:
+                    trace_digest.update(struct.pack("<idiiii", slot, *job))
             def record(slot, offset, kind, wait, service):
                 digest.update(struct.pack("<ididd", slot, offset, kind, wait, service))
             kw["on_request"] = record
@@ -51,13 +57,14 @@ def measure(args):
     result = run(args.seed, ARMS, hold_last=True, factor=2.50)
     end = perf_counter()
     return dict(training=calibrated-begin, replay=replay_seconds, backtest=end-calibrated,
-                total=end-begin, requests=requests, digest=digest.hexdigest(),
+                total=end-begin, requests=requests, digest=digest.hexdigest(), trace_digest=trace_digest.hexdigest(),
                 outcomes=[result[k][:2] for k in ARMS])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native-dir", type=Path, default=None)
+    parser.add_argument("--standalone", type=Path, help="Include the standalone C++ executable")
     parser.add_argument("--check-only", action="store_true", help="Verify outputs without timing trials")
     parser.add_argument("--rounds", type=int, default=6)
     parser.add_argument("--seed", type=int, default=1901)
@@ -74,22 +81,37 @@ def main():
         parser.error("use at least two paired rounds")
 
     def trial(backend, verify=False):
+        if backend == "standalone":
+            command = [str(args.standalone.resolve()), "--seed", str(args.seed)]
+            with TemporaryDirectory() as tmp:
+                audit = Path(tmp) / "dispatch.bin"
+                if verify:
+                    inputs = Path(tmp) / "inputs.bin"
+                    command.extend(["--audit", str(audit), "--input-audit", str(inputs)])
+                result = json.loads(subprocess.check_output(command, text=True))
+                if verify:
+                    result["digest"] = hashlib.sha256(audit.read_bytes()).hexdigest()
+                    result["trace_digest"] = hashlib.sha256(inputs.read_bytes()).hexdigest()
+                return result
         command = [sys.executable, __file__, "--native-dir", str(args.native_dir),
                    "--seed", str(args.seed), "--worker", backend]
         if verify:
             command.append("--verify")
         return json.loads(subprocess.check_output(command, text=True))
 
-    checks = [trial(b, True) for b in ("python", "cpp")]
-    for key in ("digest", "requests", "outcomes"):
-        if checks[0][key] != checks[1][key]:
-            raise RuntimeError(f"Parity failure for {key}: {checks[0][key]} vs {checks[1][key]}")
+    builds = ["python", "cpp"] + (["standalone"] if args.standalone else [])
+    checks = [trial(b, True) for b in builds]
+    for backend, checked in zip(builds[1:], checks[1:]):
+        for key in ("trace_digest", "digest", "requests", "outcomes"):
+            if checks[0][key] != checked[key]:
+                raise RuntimeError(f"{backend} parity failure for {key}: {checks[0][key]} vs {checked[key]}")
     if args.check_only:
         print(f"Matched {checks[0]['requests']} requests, bills and outcomes: {checks[0]['digest']}")
         return
-    runs = {"python": [], "cpp": []}
+    runs = {b: [] for b in builds}
+    orders = list(permutations(builds))
     for i in range(args.rounds):
-        for backend in (("cpp", "python") if i % 2 else ("python", "cpp")):
+        for backend in orders[i % len(orders)]:
             row = trial(backend)
             if row["outcomes"] != checks[0]["outcomes"] or row["requests"] != checks[0]["requests"]:
                 raise RuntimeError("Timed trial changed the workload or outcomes")
@@ -98,8 +120,11 @@ def main():
     for metric in runs["cpp"][0]:
         py, cpp = (median(r[metric] for r in runs[b]) for b in ("python", "cpp"))
         summary[metric] = {"python_s": py, "cpp_s": cpp, "speedup": py/cpp}
+        if args.standalone:
+            standalone = median(r[metric] for r in runs["standalone"])
+            summary[metric].update(standalone_s=standalone, vs_python=py/standalone, vs_extension=cpp/standalone)
     print(json.dumps(dict(seed=args.seed, rounds=args.rounds, python=sys.version, os=platform.platform(),
-                          requests=checks[0]["requests"], sha256=checks[0]["digest"],
+                          requests=checks[0]["requests"], sha256=checks[0]["digest"], trace_sha256=checks[0]["trace_digest"],
                           outcomes=checks[0]["outcomes"], medians=summary, trials=runs), indent=2))
 
 
