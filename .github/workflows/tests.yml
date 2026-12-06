@@ -17,3 +17,8 @@ jobs:
       - run: python verify_artifacts.py
       - run: python -m pip install .
       - run: inference-fleet-balancer recommend --slot 4 --recent-rate 8000 --reference-rate 5000 --threshold 1.5 --reserve 1
+      - name: Test installed native modules
+        env:
+          FLEET_BACKEND: cpp
+        run: python -c "import os,sys,sysconfig,unittest; sys.path.insert(0,os.getcwd()); sys.path.insert(0,sysconfig.get_path('platlib')); suite=unittest.defaultTestLoader.discover('.'); sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())"
+      - run: python benchmark_native.py --check-only

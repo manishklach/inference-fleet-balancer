@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=61", "Cython>=3.1,<4", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "inference-fleet-balancer"
-version = "0.1.0"
+version = "0.2.0"
 description = "CPU replay and recommendation CLI for heterogeneous inference fleets"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,4 +18,4 @@ inference-fleet-balancer = "reactive_balancer:main"
 
 [tool.setuptools]
 py-modules = ["reactive_balancer", "accelerator_pool", "latency_pool", "pressure_policy",
-              "queue_replay_example", "demand_forecast", "forecast_comparison", "seed_sweep"]
+              "queue_replay_example", "demand_forecast", "forecast_comparison", "seed_sweep", "prefix_cache", "fleet_backend"]

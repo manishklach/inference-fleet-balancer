@@ -1,4 +1,5 @@
 """Select fleet schedules by replaying validation requests."""
+from fleet_backend import kernels
 from collections import deque
 from dataclasses import dataclass, field
 from heapq import heappop, heappush
@@ -62,6 +63,7 @@ class Worker:
 
 
 def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None, cache=None, overdue_reserve=False):
+    worker_type = Worker if kernels is None else kernels.NativeWorker
     workers, latency = [], []
     cost = 0
 
@@ -110,10 +112,14 @@ def replay(day, forecast, schedule, boundary=None, chips=CHIPS, on_request=None,
                 cost += bill(w, now)
             for _ in range(wanted - len(current)):
                 launch = -chips[kind][3] if slot == 0 else now
-                workers.append(Worker(kind, launch, launch + chips[kind][3]))
+                workers.append(worker_type(kind, launch, launch + chips[kind][3]))
 
         if cache is not None:
             cache.keep_workers(workers)
+        if kernels is not None:
+            kernels.route_slot(workers, requests, chips, expected_output, now, slot, cache,
+                               boundary is not None, completions, starts, on_request, latency, overdue_reserve)
+            continue
         for job in requests:
             offset, inp, actual_out = job[:3]
             arrival = now + offset

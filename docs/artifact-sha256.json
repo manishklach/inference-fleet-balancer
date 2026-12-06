@@ -10,5 +10,6 @@
   "docs/strong-reserve-results.txt": "31c37d50ebf4302714ecc291613691769115a5ad2b14b2b869033ce308f626b9",
   "docs/strong-reserve-stress.csv": "921446f573820fe326f51342ed1bce96ed1ad152a4e97c83664f7d96fa10b056",
   "example_accelerators.json": "3705056fc2a408a2302ef910b12eb7772f0cadaa14eac298056d22ddc8f3ab71",
-  "EXPERIMENTS.md": "62c482ff6349b2817ca2237d5447f34e47af70d76e02f68073f51cf1190a6905"
+  "EXPERIMENTS.md": "62c482ff6349b2817ca2237d5447f34e47af70d76e02f68073f51cf1190a6905",
+  "docs/native-benchmark.json": "6dcb4d368255f758439ea2eca8a17d9acfd73d6bdfb22e6a231ca0efdbb9a674"
 }

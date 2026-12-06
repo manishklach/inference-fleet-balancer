@@ -1,4 +1,5 @@
 """Translate the forecast controller's capacity target into named accelerator counts."""
+from fleet_backend import kernels
 import argparse
 import json
 from itertools import product
@@ -62,6 +63,11 @@ class AcceleratorPool:
             if len(current) != len(shares) or any(type(n) is not int or n < 0 for n in current):
                 raise ValueError("Invalid current worker counts")
             warm_floor = min(required, sum(n * share for n, share in zip(current, shares)))
+        if kernels is not None:
+            counts = kernels.choose_counts(self.options, required, shares, current)
+            if counts is None:
+                raise CapacityUnavailable("Catalog limits cannot cover the requested capacity")
+            return counts
         for _, counts in self.options:
             if current is not None:
                 retained = sum(min(old, new) * share for old, new, share in zip(current, counts, shares))

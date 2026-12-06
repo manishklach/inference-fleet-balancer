@@ -2,7 +2,7 @@
 import unittest
 from collections import deque
 from random import Random
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from accelerator_pool import AcceleratorPool, CacheForecastController, CapacityUnavailable
 from demand_forecast import predict_rates
@@ -14,6 +14,21 @@ from tune_cache_margin import CatalogFallback
 
 
 class ReplayTests(unittest.TestCase):
+    def test_native_overdue_routing_and_observer_parity(self):
+        import queue_replay_example as engine
+        if engine.kernels is None:
+            self.skipTest("native extension is not installed")
+        jobs = [[(0, 1, 20), (0, 1, 30), (5, 2, 1), (6, 2, 1)], [(1, 1, 1)]]
+        def run():
+            events = []
+            result = replay(jobs, [(1, 1, 1)] * 2, [(2, 0), (1, 1)],
+                            chips=[(1, 1, 3, 1), (2, 2, 1, 5)], overdue_reserve=True,
+                            on_request=lambda *args: events.append(args))
+            return result, events
+        with patch.object(engine, "kernels", None):
+            expected = run()
+        self.assertEqual(run(), expected)
+
     def test_retirement_drains_queue_and_bills_boot_and_drain(self):
         chips = [(1, 1, 3600, 5), (1, 1, 3600, 10)]
         jobs = [[(899, 1, 1), (899.5, 2, 1)], [(0.5, 0, 1)]]

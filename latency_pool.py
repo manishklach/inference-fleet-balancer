@@ -1,4 +1,5 @@
 """Calibrate five-pool latency/load curves and compare frozen forecast allocators."""
+from fleet_backend import kernels
 import argparse
 import json
 from bisect import bisect_left
@@ -17,6 +18,8 @@ from seed_sweep import run_seed
 
 def load_curve(samples, chip, output_length, mean_output):
     """Steady single-worker FCFS queue under an independently timed arrival stream."""
+    if kernels is not None:
+        return kernels.load_curve(samples, chip, output_length, mean_output)
     service = [inp / chip[0] + out * output_length / mean_output / chip[1]
                for inp, out, _ in samples]
     avg = mean(service)

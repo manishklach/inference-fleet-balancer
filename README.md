@@ -9,7 +9,31 @@ python -m unittest discover -v
 python queue_replay_example.py
 ```
 
-The second command fits the input/output forecast and compares mixed and Nvidia-only fleets on held-out traffic. The mixed 15-minute schedule cost $25.70 at 1.540s p95 versus $27.20 at 1.400s for Nvidia only, across two two-hour windows. The standard-library experiments run from a checkout. Install the decision CLI with `python -m pip install .` and run `inference-fleet-balancer --help`.
+The second command fits the input/output forecast and compares mixed and Nvidia-only fleets on held-out traffic. The mixed 15-minute schedule cost $25.70 at 1.540s p95 versus $27.20 at 1.400s for Nvidia only, across two two-hour windows. The Python reference runs directly from a checkout.
+
+## C++ performance
+
+The native build runs the request loop, pending-work queues, load-curve calibration and fleet search as C++. Cython compiles the forecast, controller, cache and replay modules into CPython extensions. Experiment drivers, synthetic trace generation for multi-turn traffic, and reporting remain available in Python. Source builds require a C++ compiler, such as MSVC Build Tools on Windows or GCC/Clang on Linux.
+
+```sh
+python -m pip install .
+inference-fleet-balancer --help
+python benchmark_native.py --check-only
+python benchmark_native.py
+```
+
+Measured on a Ryzen 3 5300U CPU with 64-bit CPython 3.11.9, Windows and MSVC 14.44 release optimization. Each trial fits the synthetic forecast and five-pool calibration, generates four two-hour multi-turn windows, and evaluates both the 35% and 45% reserve policies under 45-minute, 2.50× spikes. Seed 1901 produces **342,236 request dispatches** across both arms.
+
+| Median wall time, six trials per build | Python | C++ build | Speedup |
+| --- | ---: | ---: | ---: |
+| Train forecast and calibrate pools | 3.469 s | 1.254 s | 2.77× |
+| Request replay only, inside the backtest | 6.012 s | 1.791 s | 3.36× |
+| Backtest including trace generation and scoring | 6.666 s | 2.328 s | 2.86× |
+| **Training plus backtest** | 10.077 s | 3.622 s | 2.78× |
+
+Each measurement uses one process and one compute thread. Paired trials alternate execution order after an untimed verification run. The full-workload paired speedups ranged from 2.52× to 2.92×. Timing starts after imports and excludes compilation, process launch, verification and result-file I/O. The replay row is part of the backtest row. These times measure simulator execution on this machine.
+
+The verifier requires identical binary digests of every dispatch's arrival offset, accelerator type, queue wait, service time, latency, and each window's bill. Both arms also retain identical spike p95 and total bills. A separate replay matched all 96 archived bill, spike-p95 and fallback-count records for seeds 1901–1948 at the published precision. The checked-in Python source is the reference for the benchmark; `FLEET_BACKEND=cpp` requires the extension and `FLEET_BACKEND=python` disables native kernels. [Raw timings, digest and replay outcomes](docs/native-benchmark.json)
 
 ## What the reserve experiments found
 
