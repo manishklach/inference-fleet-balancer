@@ -21,14 +21,20 @@ With Visual Studio on Windows, run `build\standalone\Release\fleet-backtest.exe 
 
 Use `fleet-backtest --study --threads 4` to run four seeds at a time, or `--threads 1` for a serial baseline. By default the executable uses the reported logical CPU count, capped at the number of seeds in the cohort. Custom `--seeds` runs also accept `--threads`. Binary request audits use one worker to preserve trace order. Each active seed holds its own traffic and replay state, so increasing the worker count also increases memory use.
 
-The benchmark timed the **entire process** on a four-core, eight-logical-processor AMD Ryzen 3 5300U (Windows x64, MSVC Release). Each run trained and calibrated once, evaluated six margins on 24 validation seeds, froze the winner, compared two policies on 48 held-out seeds, and computed bootstrap and Wilson intervals. Four paired trials alternated which configuration ran first. Times include startup, training, both cohorts, resampling and writing the detailed JSON lines.
+The benchmark timed the **entire process** on a four-core, eight-logical-processor AMD Ryzen 3 5300U (Windows x64, MSVC Release). Each run trained and calibrated once, evaluated six margins on 24 validation seeds, froze the winner, compared two policies on 48 held-out seeds, and computed bootstrap and Wilson intervals. Each thread count ran four times, once in each position within a four-run block. Times include startup, training, both cohorts, resampling and writing the detailed JSON lines.
 
-| Workers | Median full-study wall time | Speedup |
-| ---: | ---: | ---: |
-| 1 | 20.41 s | 1.00× |
-| 4 | 6.71 s | 3.04× |
+| Threads | Median full-study wall time | Speedup vs. 1 thread | Time saved by doubling threads |
+| ---: | ---: | ---: | ---: |
+| 1 | 20.01 s | 1.00× | — |
+| 2 | 11.24 s | 1.78× | 43.8% |
+| 4 | 7.30 s | 2.74× | 35.0% |
+| 8 | 5.13 s | 3.90× | 29.8% |
 
-**Exact parity.** All eight runs produced byte-identical detailed output. That covers all 144 validation and 96 held-out seed-policy records (bill, spike p95 and fallback count), plus all nine summary records, including selection, resampling counts and confidence intervals. Workers share the fitted model read-only, and the program aggregates in seed order after each cohort finishes. Add `--details` to inspect individual validation scores. To repeat the timing and byte comparison, run `python benchmark_study.py PATH_TO_EXECUTABLE 4`. CTest also checks full serial/parallel parity using only the standalone executable and CMake. [Per-run timings and output digest](docs/parallel-study-benchmark.json)
+![Measured full-study speedup increases from 1.00× to 1.78×, 2.74× and 3.90× at 1, 2, 4 and 8 threads.](docs/figures/thread-scaling.png)
+
+Gains diminished with each doubling. Scaling continued past the four physical cores: using all eight logical processors saved another 2.17 seconds per study. Eight threads were fastest in every block. These measurements cover up to eight threads on this CPU.
+
+**Exact parity.** All 16 runs produced byte-identical detailed output, with the same SHA-256 digest as the earlier serial benchmark. That covers all 144 validation and 96 held-out seed-policy records (bill, spike p95 and fallback count), plus all nine summary records, including selection, resampling counts and confidence intervals. Workers share the fitted model read-only, and the program aggregates in seed order after each cohort finishes. Add `--details` to inspect individual validation scores. To repeat the timing and byte comparison, run `python benchmark_study.py PATH_TO_EXECUTABLE`. CTest also checks full serial/parallel parity using only the standalone executable and CMake. [Per-run timings and output digest](docs/thread-scaling.json)
 
 ### Single-seed performance across implementations
 

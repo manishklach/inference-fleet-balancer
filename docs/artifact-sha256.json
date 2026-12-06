@@ -14,5 +14,6 @@
   "docs/standalone-reserve-study.jsonl": "2342fab03e5218b019cb2cb960df8454b3db5bc3462428909815c51cbddec87a",
   "docs/strong-reserve-results.txt": "31c37d50ebf4302714ecc291613691769115a5ad2b14b2b869033ce308f626b9",
   "docs/strong-reserve-stress.csv": "921446f573820fe326f51342ed1bce96ed1ad152a4e97c83664f7d96fa10b056",
+  "docs/thread-scaling.json": "b0099043ffa8fd96a1ec692848dcef60b022d59aec903b0c1815c484a3f29d68",
   "example_accelerators.json": "3705056fc2a408a2302ef910b12eb7772f0cadaa14eac298056d22ddc8f3ab71"
 }
